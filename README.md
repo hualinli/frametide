@@ -12,7 +12,23 @@ make dev
 
 首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL 和 Redis，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，然后启动 Hertz。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
 
-另开终端，执行以下命令。
+### 打开前端
+
+后端运行后，在项目根目录另开终端。前端采用 React 19.3.1、Vite 8.4.2 和 TypeScript。需要 Node.js 20.19+ 或 22.12+ 和 npm。
+
+```sh
+cd web
+npm ci
+npm run dev
+```
+
+访问 [http://127.0.0.1:5173](http://127.0.0.1:5173)。页面支持注册后自动登录、登录、查看和复制用户 ID、修改用户名、退出登录。登录凭证存于当前标签页的 `sessionStorage`，刷新会向后端重新确认会话有效性。勾选“记住用户名”只持久保存用户名。
+
+开发和本地预览时，Vite 将 `/api` 转发给本机 8080 端口。若后端在 8090，改用 `FT_API_URL=http://127.0.0.1:8090 npm run dev`。执行 `npm run build` 做类型检查和构建，部署 `web/dist` 时需为 `/api` 配置同源反向代理。
+
+### 后端验证
+
+在项目根目录执行以下命令。
 
 ```sh
 make smoke
