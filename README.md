@@ -1,0 +1,71 @@
+# FrameTide · 帧潮
+
+已实现用户名注册、密码登录、查询当前用户、修改用户名和退出当前会话。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+
+## 本地启动
+
+准备 Go 1.27.3、Docker Compose v2 或更新版本、Make、OpenSSL 和 tar。执行 curl 验收脚本还需要 Bash、curl 和 jq。
+
+```sh
+make dev
+```
+
+首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL 和 Redis，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，然后启动 Hertz。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
+
+另开终端，执行以下命令。
+
+```sh
+make smoke
+make test
+make test-redis
+```
+
+[验收脚本](scripts/smoke-auth.sh)使用随机名字执行真实 HTTP 请求，每轮在目标服务创建三个测试用户。只对开发环境运行。结束时在第一个终端按 Ctrl+C，再执行 `make down` 停止依赖，保留数据卷。
+
+| 入口 | 用途 |
+| --- | --- |
+| `make migrate` | 启动本地依赖并向前迁移，可重复执行 |
+| `make run` | 依赖和数据库已就绪时只启动 Go 服务 |
+| `FT_ADDR=127.0.0.1:8090 make dev` | 自定义 API 地址，验收时配合 `BASE_URL=http://127.0.0.1:8090 make smoke` |
+| `go run ./cmd/api` | 已配置 `FT_POSTGRES_DSN` 和 `FT_REDIS_URL` 时使用外部服务。需提前对目标数据库执行迁移，`make migrate` 仅面向本地 Compose |
+
+## HTTP 接口
+
+请求体使用 `application/json`。用户名可修改，支持 1–32 个 Unicode 字母、数字或下划线。会去除首尾空白并作 NFC 规范化，按数据库 `lower(username)` 判重和登录，保留展示大小写。密码为 8–128 个字符，不能全是空白，保留原始输入。
+
+| 方法和路径 | 输入 | 成功 |
+| --- | --- | --- |
+| `POST /api/v1/auth/register` | `username`、`password` | 201，返回 `user`，需要另行登录 |
+| `POST /api/v1/auth/login` | `username`、`password` | 200，返回 `user`、`token`、`token_type` |
+| `GET /api/v1/users/me` | Bearer 凭证 | 200，返回 `user` |
+| `PATCH /api/v1/users/me/username` | Bearer 凭证和新 `username` | 200，返回相同 ID 和新用户名 |
+| `POST /api/v1/auth/logout` | Bearer 凭证 | 204，撤销当前会话，重复撤销不报错 |
+
+`user` 只包含 `id` 和 `username`。雪花 ID 在 PostgreSQL 中用 `BIGINT`，HTTP 响应用十进制字符串。改名后原有会话不变，之后用新名字登录，旧名字可再次注册。
+
+### 手动验证
+
+以下命令用于本地演示。使用临时密码，登录响应中的令牌只保存在当前 shell 变量里。
+
+```sh
+api=http://127.0.0.1:8080/api/v1
+name="帧潮_$(openssl rand -hex 4)"
+password="$(openssl rand -hex 16)"
+payload=$(printf '{"username":"%s","password":"%s"}' "$name" "$password")
+printf '%s' "$payload" | curl -fsS --json @- "$api/auth/register" | jq .
+token=$(printf '%s' "$payload" | curl -fsS --json @- "$api/auth/login" | jq -er .token)
+printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- "$api/users/me" | jq .
+printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- -X PATCH \
+  --json "{\"username\":\"${name}_new\"}" "$api/users/me/username" | jq .
+printf 'Authorization: Bearer %s\n' "$token" | curl -si -H @- -X POST "$api/auth/logout"
+unset token payload password
+```
+
+常见错误体形如 `{"error":"username_taken"}`。输入不合规返回 400，缺少 JSON 媒体类型返回 415，用户名冲突返回 409。凭据不匹配统一返回 401 与 `invalid_credentials`，令牌无效或已过期返回 401 与 `invalid_session`。哈希工作槽满时返回 429，后端暂时不可用时返回 503。
+
+## 设计与限制
+
+- [认证取舍](docs/auth.md)中选定 Redis Session。登录签发 32 字节随机凭证，Redis 只用摘要定位会话，身份关联雪花 ID。当前默认空闲 7 天、最长 30 天。撤销与续期互斥，其他登录会话不受影响。
+- [用户模块](internal/user/service.go)使用 Argon2id 和独立随机盐。每次哈希用 19 MiB 内存、两次迭代、一个并行通道，开发环境限制每个进程同时执行四次哈希。该上限用于保护资源，公开部署前还要做登录限流和 TLS。
+- [雪花 ID](internal/platform/snowflake/snowflake.go)使用 2026-01-01 UTC 纪元，41 位毫秒、10 位节点和 12 位序号。`FT_NODE_ID` 默认为 0，多实例需分配不同的 0–1023 节点号。进程内检测到时间回拨会拒绝发号。
+- 暂用这里的接口说明和可执行 curl 脚本维护调用约定。前端开始依赖生成客户端或多人并行修改契约时再引入 OpenAPI 和 Swagger UI。

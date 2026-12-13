@@ -1,0 +1,46 @@
+name: frametide
+services:
+  postgres:
+    image: postgres:18.6
+    environment:
+      POSTGRES_DB: frametide
+      POSTGRES_USER: frametide
+      POSTGRES_PASSWORD: ${FT_DEV_PASSWORD:?run make init first}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "frametide", "-d", "frametide", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 25
+
+  redis:
+    image: redis:8.10.2-alpine
+    environment:
+      REDISCLI_AUTH: ${FT_DEV_PASSWORD:?run make init first}
+    command: ["redis-server", "--requirepass", "${FT_DEV_PASSWORD}", "--appendonly", "yes"]
+    ports: ["127.0.0.1:16379:6379"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    image: migrate/migrate:v4.18.2
+    profiles: ["tools"]
+    environment:
+      DATABASE_URL: postgres://frametide:${FT_DEV_PASSWORD}@postgres:5432/frametide?sslmode=disable
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p /migrations
+        tar -xf - -C /migrations
+        exec migrate -path=/migrations -database="$$DATABASE_URL" up
+
+volumes:
+  postgres-data:
+  redis-data:
