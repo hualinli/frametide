@@ -12,6 +12,7 @@ Go 短视频后端设计文档 · 2026-12-13 · 讨论阶段
 | --- | --- |
 | [总体架构](architecture.md) | 模块之间谁能改数据？多个进程怎么协作？为什么目前不引入 RPC？ |
 | [认证与会话](auth.md) | Redis Session、纯 JWT、JWT 双令牌在登出、续期和性能上有什么取舍？ |
+| [监控与鉴权](monitoring.md) | 如何打开 Grafana？如何区分鉴权失败、Redis 异常和数据库等待？ |
 | [数据库与关系建模](data.md) | 为什么用 GORM？外键管到哪一层？点赞和转发为何可能采用不同主键？ |
 | [互动与计数](interactions.md) | 为什么只异步计数仍有入口写入压力？Redis 先写后用户得到了什么保证？ |
 | [事件投递与消费](events.md) | Outbox、Redis Stream、Kafka 是否都需要？怎样区分重复、迟到和真正的新操作？ |

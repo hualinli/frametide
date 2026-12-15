@@ -41,6 +41,44 @@ services:
         tar -xf - -C /migrations
         exec migrate -path=/migrations -database="$$DATABASE_URL" up
 
+  prometheus:
+    profiles: ["monitor"]
+    image: prom/prometheus:v3.14.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  grafana:
+    profiles: ["monitor"]
+    image: grafana/grafana:13.1.1@sha256:1c1bd67c54c5fcf6e759897852b5a584191bd6796e8d328a5ace457799801261
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${FT_DEV_PASSWORD:?run make init first}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/frametide/api.json
+    volumes:
+      - ./deploy/monitoring/datasources.yml:/etc/grafana/provisioning/datasources/frametide.yml:ro
+      - ./deploy/monitoring/dashboards.yml:/etc/grafana/provisioning/dashboards/frametide.yml:ro
+      - ./deploy/monitoring/dashboards:/etc/grafana/frametide:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
 volumes:
+  prometheus-data:
+  grafana-data:
   postgres-data:
   redis-data:

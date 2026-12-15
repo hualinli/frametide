@@ -1,4 +1,4 @@
-.PHONY: dev init up migrate run down test test-redis smoke
+.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down
 
 dev: migrate
 	@$(MAKE) run
@@ -18,7 +18,13 @@ run: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/api
 
 down:
-	docker compose down
+	docker compose --profile monitor down
+
+monitor: init
+	docker compose --profile monitor up -d --wait prometheus grafana
+
+monitor-down:
+	docker compose --profile monitor stop grafana prometheus
 
 test:
 	go test ./...

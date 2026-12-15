@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -16,6 +18,7 @@ import (
 
 	"frametide/internal/auth"
 	"frametide/internal/httpapi"
+	"frametide/internal/platform/monitor"
 	"frametide/internal/platform/snowflake"
 	"frametide/internal/user"
 )
@@ -56,19 +59,23 @@ func Run() error {
 		return errors.New("invalid FT_REDIS_URL")
 	}
 	opts.ContextTimeoutEnabled = true
+	metrics := monitor.New()
 	rdb := redis.NewClient(opts)
+	rdb.AddHook(metrics)
 	defer rdb.Close()
-	db, err := gorm.Open(postgres.Open(pgDSN), &gorm.Config{
-		DisableAutomaticPing: true, Logger: logger.Default.LogMode(logger.Silent),
-	})
+	cfg, err := pgx.ParseConfig(pgDSN)
 	if err != nil {
 		return errors.New("invalid PostgreSQL configuration")
 	}
-	pool, err := db.DB()
-	if err != nil {
-		return err
-	}
+	cfg.Tracer = metrics
+	pool := stdlib.OpenDB(*cfg)
 	defer pool.Close()
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{
+		DisableAutomaticPing: true, Logger: logger.Default.LogMode(logger.Silent),
+	})
+	if err != nil {
+		return errors.New("cannot initialize GORM")
+	}
 	pool.SetMaxOpenConns(16)
 	pool.SetMaxIdleConns(4)
 	pool.SetConnMaxLifetime(30 * time.Minute)
@@ -89,7 +96,13 @@ func Run() error {
 		return err
 	}
 	sessions := auth.NewSessions(rdb, 7*24*time.Hour, 30*24*time.Hour)
-	api := httpapi.New(addr, users, sessions)
+	metrics.RegisterPools(pool, rdb)
+	stop, err := serveDiagnostics(metrics, env("FT_METRICS_ADDR", "127.0.0.1:9091"), os.Getenv("FT_PPROF") == "1")
+	if err != nil {
+		return err
+	}
+	defer stop()
+	api := httpapi.New(addr, users, sessions, metrics)
 	slog.Info("starting FrameTide", "addr", addr, "node", node)
 	api.Spin()
 	return nil

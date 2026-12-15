@@ -6,13 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"frametide/internal/auth"
-	"frametide/internal/user"
 	"github.com/cloudwego/hertz/pkg/common/ut"
+
+	"frametide/internal/auth"
+	"frametide/internal/platform/monitor"
+	"frametide/internal/user"
 )
 
 func TestRequestsRejectedBeforeAccessingStorage(t *testing.T) {
-	h := New("127.0.0.1:0", &user.Service{}, auth.NewSessions(nil, time.Minute, time.Hour))
+	h := New("127.0.0.1:0", &user.Service{}, auth.NewSessions(nil, time.Minute, time.Hour), monitor.New())
 	for _, tc := range []struct {
 		method, path, body, mediaType string
 		status                        int
@@ -31,6 +33,9 @@ func TestRequestsRejectedBeforeAccessingStorage(t *testing.T) {
 			r := ut.PerformRequest(h.Engine, tc.method, "/api/v1"+tc.path,
 				&ut.Body{Body: strings.NewReader(tc.body), Len: len(tc.body)},
 				ut.Header{Key: "Content-Type", Value: tc.mediaType})
+			if r.Header().Get("X-Request-ID") == "" {
+				t.Fatal("missing request ID")
+			}
 			var resp struct {
 				Error string `json:"error"`
 			}

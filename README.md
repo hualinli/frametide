@@ -26,6 +26,10 @@ npm run dev
 
 开发和本地预览时，Vite 将 `/api` 转发给本机 8080 端口。若后端在 8090，改用 `FT_API_URL=http://127.0.0.1:8090 npm run dev`。执行 `npm run build` 做类型检查和构建，部署 `web/dist` 时需为 `/api` 配置同源反向代理。
 
+### 查看监控
+
+运行 API 后另开一个终端执行 `make monitor`，访问 [Grafana 运行概览](http://127.0.0.1:3000/)。本地面板已预置，无需导入。执行 `make monitor-down` 仅停止监控。指标含义、端口、鉴权中间件与可选 pprof 见[监控说明](docs/monitoring.md)。
+
 ### 后端验证
 
 在项目根目录执行以下命令。
