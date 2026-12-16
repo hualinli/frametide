@@ -1,4 +1,4 @@
-.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down
+.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke
 
 dev: migrate
 	@$(MAKE) run
@@ -18,7 +18,19 @@ run: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/api
 
 down:
-	docker compose --profile monitor down
+	docker compose --profile monitor --profile kafka down
+
+kafka: init
+	docker compose --profile kafka up -d --wait --wait-timeout 90 kafka
+
+kafka-down:
+	docker compose --profile kafka stop kafka
+
+kafka-smoke: kafka
+	docker compose --profile kafka exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+		--bootstrap-server kafka:29092 --create --if-not-exists --topic frametide.smoke \
+		--partitions 1 --replication-factor 1 --config retention.ms=3600000
+	FT_TEST_KAFKA_BROKER=127.0.0.1:9092 go test -v -count=1 -run '^TestKafkaBacklog$$' ./integration
 
 monitor: init
 	docker compose --profile monitor up -d --wait prometheus grafana

@@ -30,6 +30,14 @@ npm run dev
 
 运行 API 后另开一个终端执行 `make monitor`，访问 [Grafana 运行概览](http://127.0.0.1:3000/)。本地面板已预置，无需导入。执行 `make monitor-down` 仅停止监控。指标含义、端口、鉴权中间件与可选 pprof 见[监控说明](docs/monitoring.md)。
 
+### 本地 Kafka
+
+执行 `make kafka` 启动单节点 KRaft。宿主机的 Go 客户端连接 `127.0.0.1:9092`，同一 Compose 网络的容器连接 `kafka:29092`。明文单副本仅供本地开发。现有账号 API 不依赖 Kafka，`make dev` 仍能独立启动。
+
+执行 `make kafka-smoke` 创建专用测试主题，以 franz-go 写入 100 条 JSON，收到确认后启动消费者，分批核对顺序和内容。重复执行可复用该主题。执行 `make kafka-down` 单独停止 Kafka，保留数据卷。
+
+当前已验证消息收发，视频回收 Worker 和 Outbox 尚处于设计阶段。见[事件写入策略与 WAL 对照实验](docs/events.md)。
+
 ### 后端验证
 
 在项目根目录执行以下命令。
