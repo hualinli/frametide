@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/alexedwards/argon2id"
@@ -83,7 +84,18 @@ func (s *Service) Register(ctx context.Context, raw, password string) (User, err
 		return User{}, err
 	}
 	u := User{ID: id, Username: name}
-	if err := s.repo.insert(ctx, account{User: u, PasswordHash: hash}); err != nil {
+	a := account{User: u, PasswordHash: hash, CreatedAt: time.Now().UTC()}
+	err = s.repo.writeName(ctx, func(tx *Repository) error {
+		owner, err := tx.nameOwner(ctx, name)
+		if err != nil {
+			return err
+		}
+		if owner != 0 {
+			return ErrUsernameTaken
+		}
+		return tx.insert(ctx, a)
+	})
+	if err != nil {
 		return User{}, err
 	}
 	return u, nil
@@ -125,7 +137,17 @@ func (s *Service) Rename(ctx context.Context, id int64, raw string) (User, error
 		return User{}, err
 	}
 	u := User{ID: id, Username: name}
-	if err := s.repo.rename(ctx, u); err != nil {
+	err = s.repo.writeName(ctx, func(tx *Repository) error {
+		owner, err := tx.nameOwner(ctx, name)
+		if err != nil {
+			return err
+		}
+		if owner != 0 && owner != id {
+			return ErrUsernameTaken
+		}
+		return tx.rename(ctx, u)
+	})
+	if err != nil {
 		return User{}, err
 	}
 	return u, nil
