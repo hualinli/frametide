@@ -54,6 +54,9 @@ type FrameExtractor interface {
 // Reserve a unique, expiring key before writing. A crash, failed PUT or stale
 // video version leaves a pending asset that the regular sweeper can reclaim.
 func (s *Service) Cover(ctx context.Context, owner, id, version int64, raw []byte) error {
+	if len(raw) > s.limits.CoverMB*1_000_000 {
+		return apperr.CoverInvalid
+	}
 	return s.attach(ctx, owner, id, version, media.Cover, raw)
 }
 

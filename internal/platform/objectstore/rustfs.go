@@ -22,9 +22,10 @@ type RustFS struct {
 	client *s3.Client
 	signer *s3.PresignClient
 	bucket string
+	limits media.Limits
 }
 
-func New(ctx context.Context, endpoint, bucket, key, secret string) (*RustFS, error) {
+func New(ctx context.Context, limits media.Limits, endpoint, bucket, key, secret string) (*RustFS, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || key == "" || secret == "" || bucket == "" {
 		return nil, errors.New("invalid object storage configuration")
@@ -38,7 +39,7 @@ func New(ctx context.Context, endpoint, bucket, key, secret string) (*RustFS, er
 			}
 		}
 	}
-	return &RustFS{client, s3.NewPresignClient(client), bucket}, nil
+	return &RustFS{client, s3.NewPresignClient(client), bucket, limits}, nil
 }
 
 func (s *RustFS) Bucket() string { return s.bucket }
@@ -97,9 +98,9 @@ func (s *RustFS) Delete(ctx context.Context, a media.Asset) error {
 }
 
 func (s *RustFS) GetURL(ctx context.Context, a media.Asset) (string, error) {
-	ttl, mime := time.Minute, "video/mp4"
+	ttl, mime := time.Duration(s.limits.PlaybackSeconds)*time.Second, "video/mp4"
 	if a.Kind != media.Source {
-		ttl, mime = 5*time.Minute, "image/jpeg"
+		ttl, mime = time.Duration(s.limits.CoverSeconds)*time.Second, "image/jpeg"
 	}
 	req, err := s.signer.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: &a.Bucket, Key: &a.ObjectKey,
 		ResponseContentType: aws.String(mime), ResponseCacheControl: aws.String("private, no-store")}, func(o *s3.PresignOptions) { o.Expires = ttl })

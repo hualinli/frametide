@@ -39,10 +39,11 @@ type Service struct {
 	ids     IDs
 	jobs    Notifier
 	slots   chan struct{}
+	limits  media.Limits
 }
 
-func NewService(store Store, objects Objects, ids IDs, jobs Notifier) *Service {
-	return &Service{store, objects, ids, jobs, make(chan struct{}, 2)}
+func NewService(store Store, objects Objects, ids IDs, jobs Notifier, limits media.Limits) *Service {
+	return &Service{store, objects, ids, jobs, make(chan struct{}, 2), limits}
 }
 func owned(ctx context.Context, tx Tx, owner, id, expected int64) (Video, error) {
 	v, err := tx.LockVideo(ctx, id)
@@ -210,3 +211,5 @@ func (s *Service) Delete(ctx context.Context, owner, id, version int64) error {
 		return ids, nil
 	})
 }
+
+func (s *Service) Limits() media.Limits { return s.limits }

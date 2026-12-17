@@ -85,7 +85,7 @@ func TestUploadLifecycle(t *testing.T) {
 	must(err)
 	store := postgres.New(db)
 	f := &testStorage{}
-	service := upload.New(store, f, f, ids)
+	service := upload.New(store, f, f, ids, media.Defaults())
 	create := func() upload.Task {
 		t.Helper()
 		key := uuid.New()
@@ -141,7 +141,7 @@ func TestUploadLifecycle(t *testing.T) {
 		t.Fatal("draft access incorrect")
 	}
 
-	videos := video.NewService(videopg.New(db), f, ids, f)
+	videos := video.NewService(videopg.New(db), f, ids, f, media.Defaults())
 	if err := videos.Publish(ctx, 1, v.ID, 1, "title", "", video.Public); !errors.Is(err, apperr.CoverInvalid) {
 		t.Fatalf("missing cover: %v", err)
 	}

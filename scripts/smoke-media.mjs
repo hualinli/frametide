@@ -1,4 +1,4 @@
-// Run only against a development environment. Creates two test accounts and a private draft.
+// Run only against a development environment. Creates two test accounts and deletes both test videos.
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -87,61 +87,96 @@ try {
   assert.equal((await request('/media/uploads', other)).items.length, 0)
   const video = '/videos/' + ready.video_id
   const get = () => request(video, owner)
-  const edit = (version, title) => request(video, owner, 200, 'PATCH', {version,title,description:'demo'})
+  const edit = (version, title) =>
+    request(video, owner, 200, 'PATCH', { version, title, description: 'demo' })
   await request(video, other, 404)
   await request(video + '/playback', null, 404, 'POST')
   let draft = await get()
-  for (let attempt=0; !draft.cover_url && attempt<35; attempt++){
-    await new Promise(resolve=>setTimeout(resolve,1000))
+  for (let attempt = 0; !draft.cover_url && attempt < 35; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
     draft = await get()
   }
   assert.ok(draft.generated_cover && draft.cover_url, 'worker did not generate a cover')
   const img = await fetch(draft.cover_url)
-  assert.equal(img.status,200)
+  assert.equal(img.status, 200)
   const bytes = Buffer.from(await img.arrayBuffer())
-  assert.equal(bytes.readUInt16BE(),0xffd8)
-  const change = (token,body) => fetch(base+video+'/cover?version='+draft.version,{
-    method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'image/jpeg'},body,
-  })
-  assert.equal((await change(other,bytes)).status,404)
-  assert.equal((await change(owner,Buffer.from('bad'))).status,400)
-  assert.equal((await change(owner,bytes)).status,200)
+  assert.equal(bytes.readUInt16BE(), 0xffd8)
+  const change = (token, body) =>
+    fetch(base + video + '/cover?version=' + draft.version, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'image/jpeg' },
+      body,
+    })
+  assert.equal((await change(other, bytes)).status, 404)
+  assert.equal((await change(owner, Buffer.from('bad'))).status, 400)
+  assert.equal((await change(owner, bytes)).status, 200)
   draft = await get()
   assert.ok(draft.custom_cover)
-  await request(video+'/cover',owner,200,'DELETE',{version:draft.version})
-  draft=await get()
-  assert.equal(draft.custom_cover,false)
-  await edit(draft.version,'draft')
-  await request(video,owner,409,'PATCH',{version:draft.version,title:'stale',description:''})
-  const publication={version:(await get()).version,visibility:'private',title:'Published',description:'demo'}
-  await request(video+'/publish',owner,400,'POST',{...publication,title:'  '})
-  await request(video+'/publish',owner,200,'POST',publication)
-  await request(video+'/publish',owner,409,'POST',publication)
-  await request(video,other,404)
-  const mine=await request('/me/videos',owner)
-  assert.equal(mine.items.length,1)
+  await request(video + '/cover', owner, 200, 'DELETE', { version: draft.version })
+  draft = await get()
+  assert.equal(draft.custom_cover, false)
+  await edit(draft.version, 'draft')
+  await request(video, owner, 409, 'PATCH', { version: draft.version, title: 'stale', description: '' })
+  const publication = {
+    version: (await get()).version,
+    visibility: 'private',
+    title: 'Published',
+    description: 'demo',
+  }
+  await request(video + '/publish', owner, 400, 'POST', { ...publication, title: '  ' })
+  await request(video + '/publish', owner, 200, 'POST', publication)
+  await request(video + '/publish', owner, 409, 'POST', publication)
+  await request(video, other, 404)
+  const mine = await request('/me/videos', owner)
+  assert.equal(mine.items.length, 1)
   assert.ok(!mine.items[0].first_public_at)
-  const visibility=async scope=>request(video+'/visibility',owner,200,'PATCH',{version:(await get()).version,visibility:scope})
+  const visibility = async (scope) =>
+    request(video + '/visibility', owner, 200, 'PATCH', {
+      version: (await get()).version,
+      visibility: scope,
+    })
   await visibility('public')
-  const published=await request(video,null)
+  const published = await request(video, null)
   assert.ok(published.first_public_at)
-  const list=()=>request('/users/'+published.author.id+'/videos',null)
-  assert.equal((await list()).items[0].id,ready.video_id)
-  assert.equal((await request('/videos?limit=1',null)).items[0].id,ready.video_id)
-  await request('/videos?cursor=bad',null,400)
-  const play=await request(video+'/playback',null,200,'POST')
-  assert.equal((await fetch(play.url,{headers:{Range:'bytes=0-21'}})).status,206)
+  const list = () => request('/users/' + published.author.id + '/videos', null)
+  assert.equal((await list()).items[0].id, ready.video_id)
+  assert.equal((await request('/videos?limit=1', null)).items[0].id, ready.video_id)
+  await request('/videos?cursor=bad', null, 400)
+  const play = await request(video + '/playback', null, 200, 'POST')
+  assert.equal((await fetch(play.url, { headers: { Range: 'bytes=0-21' } })).status, 206)
   await visibility('private')
-  await request(video+'/playback',other,404,'POST')
-  assert.equal((await list()).items.length,0)
+  await request(video + '/playback', other, 404, 'POST')
+  assert.equal((await list()).items.length, 0)
   await visibility('public')
-  assert.equal((await get()).first_public_at,published.first_public_at)
-  const deletion={version:(await get()).version}
-  await request(video,other,404,'DELETE',deletion)
-  await request(video,owner,200,'DELETE',deletion)
-  await request(video,owner,200,'DELETE',deletion)
-  await request(video+'/playback',owner,404,'POST')
-  assert.equal((await list()).items.length,0)
+  assert.equal((await get()).first_public_at, published.first_public_at)
+  const second = await transfer(file)
+  const secondPath = '/videos/' + second.video_id
+  let nextDraft = await request(secondPath, owner)
+  for (let attempt = 0; !nextDraft.generated_cover && attempt < 35; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    nextDraft = await request(secondPath, owner)
+  }
+  await request(secondPath + '/publish', owner, 200, 'POST', {
+    ...publication,
+    version: nextDraft.version,
+    visibility: 'public',
+  })
+  const byAuthor = '/users/' + published.author.id + '/videos?limit=1'
+  const first = await request(byAuthor, null)
+  assert.ok(first.has_more && first.next_cursor)
+  assert.equal(first.items[0].id, second.video_id)
+  const last = await request(byAuthor + '&cursor=' + first.next_cursor, null)
+  assert.equal(last.has_more, false)
+  assert.equal(last.items[0].id, ready.video_id)
+  await request(secondPath, owner, 200, 'DELETE', {
+    version: (await request(secondPath, owner)).version,
+  })
+  const deletion = { version: (await get()).version }
+  await request(video, other, 404, 'DELETE', deletion)
+  await request(video, owner, 200, 'DELETE', deletion)
+  await request(video, owner, 200, 'DELETE', deletion)
+  await request(video + '/playback', owner, 404, 'POST')
+  assert.equal((await list()).items.length, 0)
   console.log(
     'PASS: publication, covers, access, playback, deletion, conditional write, access control, async draft, range, invalid input and cancellation',
   )

@@ -54,10 +54,11 @@ type Service struct {
 	objects Objects
 	jobs    Notifier
 	ids     IDs
+	limits  media.Limits
 }
 
-func New(store Store, objects Objects, jobs Notifier, ids IDs) *Service {
-	return &Service{store, objects, jobs, ids}
+func New(store Store, objects Objects, jobs Notifier, ids IDs, limits media.Limits) *Service {
+	return &Service{store, objects, jobs, ids, limits}
 }
 
 type Grant struct {
@@ -66,7 +67,7 @@ type Grant struct {
 }
 
 func (s *Service) Apply(ctx context.Context, owner int64, request uuid.UUID, size int64) (Grant, error) {
-	if request == uuid.Nil || size <= 0 || size > media.MaxBytes {
+	if request == uuid.Nil || size <= 0 || size > int64(s.limits.MaxMB)*1_000_000 {
 		return Grant{}, apperr.InvalidUpload
 	}
 	var a media.Asset
@@ -90,7 +91,7 @@ func (s *Service) Apply(ctx context.Context, owner int64, request uuid.UUID, siz
 		if err != nil {
 			return err
 		}
-		if active >= 5 || active+drafts >= 20 {
+		if active >= int64(s.limits.Active) || active+drafts >= int64(s.limits.Drafts) {
 			return apperr.Quota
 		}
 		id, err := s.ids.Next()

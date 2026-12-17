@@ -15,6 +15,7 @@ import {
 import { ApiError, describe, INVALID_SESSION, type User } from './api'
 import { uploads, transfer, watch, type Asset } from './uploads'
 import './studio.css'
+import { useLimits } from './useLimits'
 
 const sizeLabel = (bytes: number) =>
   bytes < 1e6 ? Math.ceil(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(1) + ' MB'
@@ -61,6 +62,7 @@ type Props = {
 }
 
 export default function Studio({ user, token, dark, themeButton, children, onExit }: Props) {
+  const limits = useLimits()
   const [items, setItems] = useState<Asset[]>([])
   const [more, setMore] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -162,8 +164,8 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
 
   async function choose(file?: File) {
     if (!file || current.current || loading || pending) return
-    if (!/\.mp4$/i.test(file.name) || !file.size || file.size > 500_000_000) {
-      setError('请选择不超过 500 MB 的非空 MP4 文件。')
+    if (!/\.mp4$/i.test(file.name) || !file.size || file.size > limits.max_mb * 1_000_000) {
+      setError('请选择不超过 ' + limits.max_mb + ' MB 的非空 MP4 文件。')
       return
     }
     const ac = new AbortController()
@@ -209,7 +211,6 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
         await uploads.cancel(token, a.id)
         setItems((old) => old.filter((item) => item.id !== a.id))
       } else if (op === 'confirm') put(await uploads.confirm(token, a.id))
-
     } catch (err) {
       if (err instanceof ApiError && err.code === 12002) await load()
       report(err)
@@ -227,7 +228,12 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
             <img src="/mark.svg" alt="" />
             FrameTide
           </div>
-          <a className="link" href="#home">首页</a><a className="link" href="#mine">我的作品</a>
+          <a className="link" href="#home">
+            首页
+          </a>
+          <a className="link" href="#mine">
+            我的作品
+          </a>
           {themeButton}
           <button className="account-open" onClick={() => setProfile(true)} aria-label="我的账号">
             <b>{Array.from(user.username)[0]}</b>
@@ -239,7 +245,9 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
         <section className="uploader">
           <div className="upload-copy">
             <h1>上传视频</h1>
-            <p>校验通过后，视频会自动存入私密草稿箱。</p>
+            <p>
+              校验通过后存入私密草稿箱，最多保留 {limits.drafts} 份，同时上传 {limits.active} 个。
+            </p>
             <ul>
               <li>
                 <Film />
@@ -247,11 +255,11 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
               </li>
               <li>
                 <HardDrive />
-                文件不超过 500 MB
+                文件不超过 {limits.max_mb} MB
               </li>
               <li>
                 <Timer />
-                时长 1 秒至 5 分钟
+                时长 {limits.min_seconds}–{limits.max_seconds} 秒
               </li>
             </ul>
           </div>
@@ -365,7 +373,10 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
                 </div>
                 <div className="entry-actions">
                   {ready && (
-                    <a className="link" href={'#edit/'+a.video_id}><Play size={16}/>编辑发布</a>
+                    <a className="link" href={'#edit/' + a.video_id}>
+                      <Play size={16} />
+                      编辑发布
+                    </a>
                   )}
                   {waiting && (
                     <button className="link" disabled={busy} onClick={() => action(a, 'confirm')}>

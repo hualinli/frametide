@@ -21,9 +21,9 @@ import (
 //go:embed image.txt
 var image string
 
-type FFprobe struct{}
+type FFprobe struct{ Limits media.Limits }
 
-func (FFprobe) Inspect(ctx context.Context, body io.Reader, asset media.Asset) (media.Metadata, error) {
+func (p FFprobe) Inspect(ctx context.Context, body io.Reader, asset media.Asset) (media.Metadata, error) {
 	// A zero metadata result is a definitive format failure. I/O failures are retried.
 	in := bufio.NewReader(io.LimitReader(body, media.MaxBytes+1))
 	header, err := in.Peek(12)
@@ -55,10 +55,10 @@ func (FFprobe) Inspect(ctx context.Context, body io.Reader, asset media.Asset) (
 		}
 		return media.Metadata{}, err
 	}
-	return parse(result, asset)
+	return parse(result, asset, p.Limits)
 }
 
-func parse(raw []byte, a media.Asset) (media.Metadata, error) {
+func parse(raw []byte, a media.Asset, limits media.Limits) (media.Metadata, error) {
 	var p struct {
 		Format  struct{ Duration, Size string }
 		Streams []struct {
@@ -76,7 +76,7 @@ func parse(raw []byte, a media.Asset) (media.Metadata, error) {
 		return media.Metadata{}, nil
 	}
 	d, err := strconv.ParseFloat(p.Format.Duration, 64)
-	if err != nil || math.IsNaN(d) || d < 1 || d > 300 {
+	if err != nil || math.IsNaN(d) || d < float64(limits.MinSeconds) || d > float64(limits.MaxSeconds) {
 		return media.Metadata{}, nil
 	}
 	m := media.Metadata{Bytes: size, ETag: a.ETag, ContentType: "video/mp4", DurationMS: int(math.Ceil(d * 1000))}
@@ -86,7 +86,7 @@ func parse(raw []byte, a media.Asset) (media.Metadata, error) {
 			num, den, _ := strings.Cut(v.Rate, "/")
 			n, e1 := strconv.ParseUint(num, 10, 32)
 			r, e2 := strconv.ParseUint(den, 10, 32)
-			if e1 != nil || e2 != nil || n == 0 || r == 0 || n > 60*r || m.VideoCodec != "" || v.Codec != "h264" {
+			if e1 != nil || e2 != nil || n == 0 || r == 0 || n > uint64(limits.FPS)*r || max(v.Width, v.Height) > limits.LongEdge || min(v.Width, v.Height) > limits.ShortEdge || m.VideoCodec != "" || v.Codec != "h264" {
 				return media.Metadata{}, nil
 			}
 			m.VideoCodec, m.Width, m.Height = v.Codec, v.Width, v.Height
@@ -101,10 +101,10 @@ func parse(raw []byte, a media.Asset) (media.Metadata, error) {
 }
 
 // Frame uses a seekable input for files with a trailing moov box.
-func (FFprobe) Frame(ctx context.Context, body io.Reader, durationMS int) ([]byte, error) {
+func (p FFprobe) Frame(ctx context.Context, body io.Reader, durationMS int) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "docker", "run", "--rm", "-i", "--pull=never", "--network", "none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user", "65534:65534", "--pids-limit", "64", "--cpus", "1", "--memory", "768m", "--tmpfs", "/work:size=512m,mode=0700,uid=65534,gid=65534", "--entrypoint", "sh", strings.TrimSpace(image), "-ec",
 		`timeout 75 cat >/work/in.mp4
- timeout 20 ffmpeg -v error -protocol_whitelist file -ss "$1" -f mov -i /work/in.mp4 -map 0:v:0 -frames:v 1 -vf "scale=960:960:force_original_aspect_ratio=decrease" -threads 1 -c:v mjpeg -q:v 3 -f image2pipe pipe:1`, "frame", fmt.Sprintf("%.3f", float64(durationMS)/10000))
+ timeout 20 ffmpeg -v error -protocol_whitelist file -ss "$1" -f mov -i /work/in.mp4 -map 0:v:0 -frames:v 1 -vf "scale=960:960:force_original_aspect_ratio=decrease" -threads 1 -c:v mjpeg -q:v 3 -f image2pipe pipe:1`, "frame", fmt.Sprintf("%.3f", float64(durationMS)*float64(p.Limits.FramePercent)/100000))
 	cmd.Stdin = io.LimitReader(body, media.MaxBytes+1)
 	cmd.WaitDelay = 3 * time.Second
 	return cmd.Output()

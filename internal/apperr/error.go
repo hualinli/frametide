@@ -26,11 +26,11 @@ var (
 	InvalidCredentials = &Error{11005, "用户名或密码不正确，请重试。"}
 	InvalidSession     = &Error{11006, "登录已过期，请重新登录。"}
 
-	Quota          = &Error{12005, "同时上传最多 5 个视频，含上传预留的草稿上限为 20 个。"}
+	Quota          = &Error{12005, "上传或草稿配额已满，请完成上传或清理草稿。"}
 	VideoInvalid   = &Error{13001, "请检查标题、简介及请求参数。"}
 	VideoConflict  = &Error{13002, "作品已变化或状态不允许，请刷新后重试。"}
-	CoverInvalid   = &Error{13003, "需要有效封面，请重新截帧或上传 5 MB 以内的 JPEG、PNG 或 WebP 图片。"}
-	InvalidUpload  = &Error{12001, "请选择不超过 500 MB 的 MP4 文件并提供有效的上传标识。"}
+	CoverInvalid   = &Error{13003, "需要有效封面，请等待截帧或检查图片格式与大小。"}
+	InvalidUpload  = &Error{12001, "请检查 MP4 大小和上传标识。"}
 	UploadConflict = &Error{12002, "上传状态已变化，请刷新后再试。"}
 	UploadExpired  = &Error{12003, "上传凭证已过期，请重新选择文件。"}
 	ObjectMissing  = &Error{12004, "未找到上传文件，请先完成传输。"}

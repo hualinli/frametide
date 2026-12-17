@@ -11,6 +11,7 @@ import {
 import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
 import Player from './Player'
 import './videos.css'
+import { useLimits } from './useLimits'
 
 type Video = {
   id: string
@@ -245,6 +246,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
 }
 
 function Editor({ initial, token, onExit }: { initial: Video; token: string; onExit: Props['onExit'] }) {
+  const limits = useLimits()
   const [v, setVideo] = useState(initial)
   const [title, setTitle] = useState(v.title)
   const [description, setDescription] = useState(v.description)
@@ -293,8 +295,8 @@ function Editor({ initial, token, onExit }: { initial: Video; token: string; onE
       const version = v.version
       const text = { version, title, description }
       if (action === 'cover') {
-        if (!file || file.size > 5_000_000) {
-          setError('请使用 5 MB 以内的图片。')
+        if (!file || file.size > limits.cover_mb * 1_000_000) {
+          setError('请使用 ' + limits.cover_mb + ' MB 以内的图片。')
           return
         }
         await request(path + '/cover?version=' + version, 'PUT', file, token)

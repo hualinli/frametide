@@ -24,6 +24,7 @@ func RegisterVideos(h *server.Hertz, svc *video.Service, auth app.HandlerFunc) {
 		c.Header("Cache-Control", "private, no-store")
 		c.Next(ctx)
 	})
+	group.GET("/media/limits", func(_ context.Context, c *app.RequestContext) { response.Success(c, 200, svc.Limits()) })
 	optional := middleware.OptionalSession(auth)
 	group.GET("/videos", a.list(false))
 	group.GET("/users/:id/videos", a.list(false))
@@ -67,7 +68,7 @@ func (a videoHandler) detail(ctx context.Context, c *app.RequestContext) {
 	response.Success(c, 200, describeVideo(rows[0]))
 }
 func (a videoHandler) play(ctx context.Context, c *app.RequestContext) {
-	expires := time.Now().UTC().Truncate(time.Second).Add(time.Minute)
+	expires := time.Now().UTC().Truncate(time.Second).Add(time.Duration(a.svc.Limits().PlaybackSeconds) * time.Second)
 	url, err := a.svc.Playback(ctx, middleware.UserID(c), mediaID(c))
 	if err != nil {
 		response.Fail(c, err)

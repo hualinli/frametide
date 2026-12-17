@@ -46,14 +46,19 @@ func Run() error { return run(context.Background(), false) }
 func RunMediaWorker(ctx context.Context) error { return run(ctx, true) }
 
 func run(lifetime context.Context, worker bool) error {
+	limits, err := loadLimits()
+	if err != nil {
+		return err
+	}
 	addr := env("FT_ADDR", "127.0.0.1:8080")
 	node, err := strconv.ParseInt(env("FT_NODE_ID", "0"), 10, 64)
 	if err != nil {
 		return errors.New("invalid FT_NODE_ID")
 	}
 	if worker {
+		apiNode := node
 		node, err = strconv.ParseInt(env("FT_WORKER_NODE_ID", "1"), 10, 64)
-		if err != nil || env("FT_NODE_ID", "0") == strconv.FormatInt(node, 10) {
+		if err != nil || node == apiNode {
 			return errors.New("worker needs a distinct snowflake node")
 		}
 	}
@@ -115,7 +120,7 @@ func run(lifetime context.Context, worker bool) error {
 		return errors.New("media tables unavailable; run make migrate")
 	}
 	setup, finish := context.WithTimeout(lifetime, 10*time.Second)
-	objects, err := objectstore.New(setup, env("FT_S3_ENDPOINT", "http://127.0.0.1:9000"), env("FT_S3_BUCKET", "frametide"), env("FT_S3_ACCESS_KEY", "frametide-local"), env("FT_S3_SECRET_KEY", os.Getenv("FT_DEV_PASSWORD")))
+	objects, err := objectstore.New(setup, limits, env("FT_S3_ENDPOINT", "http://127.0.0.1:9000"), env("FT_S3_BUCKET", "frametide"), env("FT_S3_ACCESS_KEY", "frametide-local"), env("FT_S3_SECRET_KEY", os.Getenv("FT_DEV_PASSWORD")))
 	finish()
 	if err != nil {
 		return err
@@ -125,14 +130,14 @@ func run(lifetime context.Context, worker bool) error {
 		return err
 	}
 	defer jobs.Close()
-	uploads := upload.New(uploadpg.New(db), objects, jobs, ids)
-	videos := video.NewService(videopg.New(db), objects, ids, jobs)
+	uploads := upload.New(uploadpg.New(db), objects, jobs, ids, limits)
+	videos := video.NewService(videopg.New(db), objects, ids, jobs, limits)
 	if worker {
 		done := make(chan struct{})
-		go func() { defer close(done); videos.RunCovers(lifetime, probe.FFprobe{}) }()
+		go func() { defer close(done); videos.RunCovers(lifetime, probe.FFprobe{Limits: limits}) }()
 		defer func() { <-done }()
 		slog.Info("starting media worker")
-		jobs.Run(lifetime, uploads, probe.FFprobe{})
+		jobs.Run(lifetime, uploads, probe.FFprobe{Limits: limits})
 		return nil
 	}
 	users, err := user.NewService(userpg.NewRepository(db), ids)
