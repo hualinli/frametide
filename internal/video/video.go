@@ -3,7 +3,9 @@ package video
 
 import (
 	"errors"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"frametide/internal/media"
 )
@@ -29,12 +31,12 @@ var (
 )
 
 type Video struct {
-	ID, AuthorID, SourceID, CoverID, Version     int64
-	Title, Description                           string
-	Status                                       Status
-	Visibility                                   Visibility
-	Moderation                                   Moderation
-	CreatedAt, UpdatedAt, PublishedAt, DeletedAt time.Time
+	ID, AuthorID, SourceID, CoverID, GeneratedID, Version       int64
+	Title, Description                                          string
+	Status                                                      Status
+	Visibility                                                  Visibility
+	Moderation                                                  Moderation
+	CreatedAt, UpdatedAt, PublishedAt, FirstPublicAt, DeletedAt time.Time
 }
 
 func (v Video) matches(a media.Asset, k media.Kind) bool {
@@ -76,7 +78,7 @@ func (v *Video) Replace(author int64, k media.Kind, a media.Asset, now time.Time
 	var old int64
 	switch k {
 	case media.Source:
-		if v.Status != Draft {
+		if v.Status != Draft || v.GeneratedID != 0 {
 			return 0, ErrConflict
 		}
 		old, v.SourceID = v.SourceID, a.ID
@@ -94,7 +96,7 @@ func (v *Video) Publish(author, expected int64, visibility Visibility, source me
 	if err := v.canEdit(author, expected); err != nil {
 		return false, err
 	}
-	if v.Status != Draft || v.Moderation != Normal || (visibility != Public && visibility != Private) {
+	if v.ActiveCover() == 0 || strings.TrimSpace(v.Title) == "" || v.Status != Draft || v.Moderation != Normal || (visibility != Public && visibility != Private) {
 		return false, ErrConflict
 	}
 	if v.SourceID != source.ID || !v.matches(source, media.Source) {
@@ -102,17 +104,24 @@ func (v *Video) Publish(author, expected int64, visibility Visibility, source me
 	}
 	v.Status, v.Visibility, v.PublishedAt = Published, visibility, now
 	v.touch(now)
-	return visibility == Public, nil
+	if visibility == Public {
+		v.FirstPublicAt = now
+		return true, nil
+	}
+	return false, nil
 }
 
 func (v *Video) SetVisibility(author, expected int64, scope Visibility, now time.Time) error {
 	if err := v.canEdit(author, expected); err != nil {
 		return err
 	}
-	if v.Status != Published || (scope != Public && scope != Private) {
+	if v.Moderation != Normal || v.Status != Published || (scope != Public && scope != Private) {
 		return ErrConflict
 	}
 	if scope != v.Visibility {
+		if scope == Public && v.FirstPublicAt.IsZero() {
+			v.FirstPublicAt = now
+		}
 		v.Visibility = scope
 		v.touch(now)
 	}
@@ -147,8 +156,31 @@ func (v *Video) Delete(author, expected int64, now time.Time) ([]int64, error) {
 	if v.CoverID != 0 {
 		ids = append(ids, v.CoverID)
 	}
-	v.SourceID, v.CoverID = 0, 0
+	if v.GeneratedID != 0 {
+		ids = append(ids, v.GeneratedID)
+	}
+	v.SourceID, v.CoverID, v.GeneratedID = 0, 0, 0
 	v.Status, v.DeletedAt = Deleted, now
 	v.touch(now)
 	return ids, nil
+}
+
+func (v Video) ActiveCover() int64 {
+	if v.CoverID != 0 {
+		return v.CoverID
+	}
+	return v.GeneratedID
+}
+
+func (v *Video) Edit(owner, version int64, title, description string, now time.Time) error {
+	if err := v.canEdit(owner, version); err != nil {
+		return err
+	}
+	title = strings.TrimSpace(title)
+	if (title == "" && v.Status == Published) || utf8.RuneCountInString(title) > 100 || utf8.RuneCountInString(description) > 2000 || strings.ContainsRune(title+description, 0) {
+		return ErrBinding
+	}
+	v.Title, v.Description = title, description
+	v.touch(now)
+	return nil
 }

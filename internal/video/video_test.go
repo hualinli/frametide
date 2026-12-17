@@ -39,9 +39,18 @@ func TestDraftThroughDeletion(t *testing.T) {
 	if _, err := v.Publish(1, 2, Public, a, now); err == nil {
 		t.Fatal("stale source")
 	}
+	if _, err := v.Publish(1, 2, Public, b, now); err == nil {
+		t.Fatal("incomplete draft")
+	}
+	v.Title = "demo"
+	v.GeneratedID = 104
 	priv := v
 	if dispatch, err := priv.Publish(1, 2, Private, b, now); err != nil || dispatch || priv.CanPlay(0, b) {
 		t.Fatal("private release")
+	}
+	first := now.Add(time.Hour)
+	if priv.SetVisibility(1, 3, Public, first) != nil || priv.FirstPublicAt != first || priv.PublishedAt != now {
+		t.Fatal("private first release")
 	}
 	if dispatch, err := v.Publish(1, 2, Public, b, now); err != nil || !dispatch || !v.CanPlay(0, b) {
 		t.Fatal("public release")
@@ -61,7 +70,7 @@ func TestDraftThroughDeletion(t *testing.T) {
 	if v.SetVisibility(1, 4, Private, now) != nil || v.CanPlay(0, b) || !v.CanPlay(1, b) {
 		t.Fatal("private access")
 	}
-	if v.SetVisibility(1, 5, Public, now.Add(time.Hour)) != nil || v.PublishedAt != now {
+	if v.SetVisibility(1, 5, Public, now.Add(time.Hour)) != nil || v.PublishedAt != now || v.FirstPublicAt != now {
 		t.Fatal("changed publication time")
 	}
 	v.Moderation = Removed
@@ -69,7 +78,7 @@ func TestDraftThroughDeletion(t *testing.T) {
 		t.Fatal("removed content")
 	}
 	ids, err := v.Delete(1, 6, now.Add(2*time.Hour))
-	if err != nil || len(ids) != 2 || ids[0] != 102 || ids[1] != 103 || v.SourceID != 0 || v.CoverID != 0 {
+	if err != nil || len(ids) != 3 || ids[0] != 102 || ids[1] != 103 || v.SourceID != 0 || v.CoverID != 0 {
 		t.Fatal("detach")
 	}
 	if ids, err = v.Delete(1, 6, now); err != nil || len(ids) != 0 {

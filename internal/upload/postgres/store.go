@@ -126,7 +126,7 @@ func (t tx) Due(ctx context.Context, now time.Time, limit int) ([]media.Asset, e
 
 func (t tx) Bound(ctx context.Context, id int64) (bool, error) {
 	var exists bool
-	err := t.db.WithContext(ctx).Raw("SELECT EXISTS(SELECT 1 FROM videos WHERE source_media_id=? OR cover_media_id=?)", id, id).Scan(&exists).Error
+	err := t.db.WithContext(ctx).Raw("SELECT EXISTS(SELECT 1 FROM videos WHERE source_media_id=? OR cover_media_id=? OR generated_cover_media_id=?)", id, id, id).Scan(&exists).Error
 	return exists, dbError(err)
 }
 
@@ -169,4 +169,13 @@ func (s *Store) Draft(ctx context.Context, id int64) (video.Video, error) {
 	}
 	err := s.db.WithContext(ctx).Table("videos").Select("id,author_id,source_media_id,status,visibility,moderation").Where("id=?", id).Take(&r).Error
 	return video.Video{ID: r.ID, AuthorID: r.AuthorID, SourceID: r.SourceMediaID, Status: video.Status(r.Status), Visibility: video.Visibility(r.Visibility), Moderation: video.Moderation(r.Moderation)}, dbError(err)
+}
+
+// One statement takes a consistent snapshot across the worker's verifying-to-draft transition.
+func (t tx) Usage(ctx context.Context, id int64) (int64, int64, error) {
+	var r struct{ Active, Drafts int64 }
+	err := t.db.WithContext(ctx).Raw(`SELECT
+ (SELECT count(*) FROM media_assets WHERE owner_id=? AND kind='source' AND state IN ('pending','verifying')) AS active,
+ (SELECT count(*) FROM videos WHERE author_id=? AND status='draft') AS drafts`, id, id).Scan(&r).Error
+	return r.Active, r.Drafts, dbError(err)
 }

@@ -54,13 +54,13 @@ func TestFencing(t *testing.T) {
 	if err := a.Claim(Verifying, 2, current, later, later.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	m := Metadata{Bytes: MaxBytes, ETag: "x", ContentType: "video/mp4", Width: 10, Height: 10, DurationMS: 600000, VideoCodec: "h264"}
+	m := Metadata{Bytes: MaxBytes, ETag: "x", ContentType: "video/mp4", Width: 10, Height: 10, DurationMS: 300000, VideoCodec: "h264"}
 	if a.Verify(old, m, later) == nil || a.Recycle(false, old, later, 0) == nil {
 		t.Fatal("old worker accepted")
 	}
 	for _, wrong := range []Metadata{
-		{}, {Bytes: MaxBytes, ETag: "x", ContentType: "video/mp4", Width: 10, Height: 10, DurationMS: 600001, VideoCodec: "h264"},
-		{Bytes: MaxBytes, ETag: "x", ContentType: "video/mp4", Width: 10, Height: 10, DurationMS: 600000, VideoCodec: "hevc"},
+		{}, {Bytes: MaxBytes, ETag: "x", ContentType: "video/mp4", Width: 10, Height: 10, DurationMS: 300001, VideoCodec: "h264"},
+		{Bytes: MaxBytes, ETag: "x", ContentType: "video/mp4", Width: 10, Height: 10, DurationMS: 300000, VideoCodec: "hevc"},
 	} {
 		candidate := a
 		if err := candidate.Verify(current, wrong, later); err != nil || candidate.State != Failed {

@@ -23,6 +23,7 @@ type Store interface {
 }
 
 type Tx interface {
+	Usage(context.Context, int64) (int64, int64, error)
 	LockOwner(context.Context, int64) error
 	FindRequest(context.Context, int64, uuid.UUID) (media.Asset, error)
 	Lock(context.Context, int64) (media.Asset, error)
@@ -84,6 +85,13 @@ func (s *Service) Apply(ctx context.Context, owner int64, request uuid.UUID, siz
 		}
 		if !errors.Is(err, apperr.NotFound) {
 			return err
+		}
+		active, drafts, err := tx.Usage(ctx, owner)
+		if err != nil {
+			return err
+		}
+		if active >= 5 || active+drafts >= 20 {
+			return apperr.Quota
 		}
 		id, err := s.ids.Next()
 		if err != nil {

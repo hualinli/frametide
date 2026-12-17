@@ -43,7 +43,7 @@ func (FFprobe) Inspect(ctx context.Context, body io.Reader, asset media.Asset) (
 		"--cap-drop=ALL", "--security-opt=no-new-privileges", "--user", "65534:65534", "--pids-limit", "64", "--cpus", "1", "--memory", "768m",
 		"--tmpfs", "/work:size=512m,mode=0700,uid=65534,gid=65534", "--entrypoint", "sh", strings.TrimSpace(image), "-ec",
 		`timeout 75 cat >/work/input.mp4
-    timeout 20 ffprobe -v error -protocol_whitelist file -f mov -show_entries format=duration,size:stream=codec_type,codec_name,width,height -of json /work/input.mp4 || exit 20`)
+    timeout 20 ffprobe -v error -protocol_whitelist file -f mov -show_entries format=duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate -of json /work/input.mp4 || exit 20`)
 	cmd.WaitDelay = 3 * time.Second
 	cmd.Stdin = in
 	result, err := cmd.Output()
@@ -63,6 +63,7 @@ func parse(raw []byte, a media.Asset) (media.Metadata, error) {
 		Streams []struct {
 			Type          string `json:"codec_type"`
 			Codec         string `json:"codec_name"`
+			Rate          string `json:"avg_frame_rate"`
 			Width, Height int
 		}
 	}
@@ -74,14 +75,17 @@ func parse(raw []byte, a media.Asset) (media.Metadata, error) {
 		return media.Metadata{}, nil
 	}
 	d, err := strconv.ParseFloat(p.Format.Duration, 64)
-	if err != nil || math.IsNaN(d) || d <= 0 || d > 600 {
+	if err != nil || math.IsNaN(d) || d < 1 || d > 300 {
 		return media.Metadata{}, nil
 	}
 	m := media.Metadata{Bytes: size, ETag: a.ETag, ContentType: "video/mp4", DurationMS: int(math.Ceil(d * 1000))}
 	for _, v := range p.Streams {
 		switch v.Type {
 		case "video":
-			if m.VideoCodec != "" || v.Codec != "h264" {
+			num, den, _ := strings.Cut(v.Rate, "/")
+			n, e1 := strconv.ParseUint(num, 10, 32)
+			r, e2 := strconv.ParseUint(den, 10, 32)
+			if e1 != nil || e2 != nil || n == 0 || r == 0 || n > 60*r || m.VideoCodec != "" || v.Codec != "h264" {
 				return media.Metadata{}, nil
 			}
 			m.VideoCodec, m.Width, m.Height = v.Codec, v.Width, v.Height

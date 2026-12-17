@@ -13,7 +13,8 @@ type Kind string
 
 const (
 	Source    Kind  = "source"
-	Cover     Kind  = "cover"
+	Cover     Kind  = "custom_cover"
+	Generated Kind  = "generated_cover"
 	Pending   State = "pending"
 	Verifying State = "verifying"
 	Ready     State = "ready"
@@ -43,9 +44,9 @@ func (m Metadata) valid(kind Kind) bool {
 	}
 	switch kind {
 	case Source:
-		return m.ContentType == "video/mp4" && m.DurationMS > 0 && m.DurationMS <= 600000 &&
+		return m.ContentType == "video/mp4" && m.DurationMS >= 1000 && m.DurationMS <= 300000 && max(m.Width, m.Height) <= 3840 && min(m.Width, m.Height) <= 2160 &&
 			m.VideoCodec == "h264" && (m.AudioCodec == "" || m.AudioCodec == "aac")
-	case Cover:
+	case Cover, Generated:
 		return m.ContentType == "image/jpeg" || m.ContentType == "image/png" || m.ContentType == "image/webp"
 	}
 	return false

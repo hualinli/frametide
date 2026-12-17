@@ -65,6 +65,9 @@ func TestUploadLifecycle(t *testing.T) {
 		}
 	}
 	must(db.Exec(string(ddl)).Error)
+	migration, err := os.ReadFile("../db/migrations/000003_video.up.sql")
+	must(err)
+	must(db.Exec(string(migration)).Error)
 	must(db.Exec("INSERT INTO users(id,username,password_hash,created_at) VALUES (1,'demo','unused',?)", time.Now()).Error)
 	ctx := t.Context()
 	ids, err := snowflake.New(2)
@@ -139,6 +142,21 @@ func TestUploadLifecycle(t *testing.T) {
 		t.Fatal("failed draft left a ready asset")
 	}
 	must(db.Exec("ALTER TABLE unavailable_videos RENAME TO videos").Error)
+	results := make(chan error, 10)
+	for range 10 {
+		go func() { _, e := service.Apply(ctx, 1, uuid.New(), 4); results <- e }()
+	}
+	accepted := 0
+	for range 10 {
+		if e := <-results; e == nil {
+			accepted++
+		} else if !errors.Is(e, apperr.Quota) {
+			t.Fatal(e)
+		}
+	}
+	if accepted != 4 {
+		t.Fatalf("one verifying plus %d new reservations", accepted)
+	}
 	down, err := os.ReadFile("../db/migrations/000002_media.down.sql")
 	must(err)
 	must(db.Exec(string(down)).Error)

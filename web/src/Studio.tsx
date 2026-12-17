@@ -251,7 +251,7 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
               </li>
               <li>
                 <Timer />
-                时长不超过 10 分钟
+                时长 1 秒至 5 分钟
               </li>
             </ul>
           </div>
