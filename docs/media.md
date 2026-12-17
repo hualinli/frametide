@@ -2,6 +2,8 @@
 
 [返回目录](README.md) · [全链路表结构与并发验证](schema/README.md)
 
+**实现进度**　[上传到草稿预览](uploads.md)已经接通，下面的发布、换源、封面和公开播放仍属于后续设计。
+
 **已确定**将媒体资源和视频作品分成两个模块，上传与发布分开。作者上传后取消本次发布，可以保留草稿继续编辑。首版选用 RustFS 私有桶和预签名直传、直放。转码、FFmpeg、HLS 多码率、自动提取封面、分片上传与断点续传均列入 TODO。
 
 | 首版规则 | 约定 |
@@ -19,7 +21,7 @@
 
 官方 [S3 兼容矩阵](https://docs.rustfs.com/en/reference/s3-compatibility) 已列出预签名 GET、PUT、对象信息查询、复制与删除，也覆盖了部分 Range、CORS 和版本控制用例。首版使用私有桶和预签名 PUT，避免依赖对象 ACL。Go 端把 S3 调用集中在 media 模块，video 只保存稳定的媒体 ID。后续迁移云存储时，作品逻辑可以保持不变。
 
-已完成[条件写入、版本控制和临时复制对照实验](upload-strategies.md)，包括 Chromium 跨域 PUT。真实媒体和播放器仍需联调。联调前先确认签名使用的是浏览器可访问的地址。容器内服务名可以用于服务端查询对象，不能直接交给浏览器，也不能在签名后随意替换主机名。
+已完成[条件写入、版本控制和临时复制对照实验](upload-strategies.md)，包括 Chromium 跨域 PUT。已通过 Chromium 完成真实 H.264 样片直传与草稿播放。联调前先确认签名使用的是浏览器可访问的地址。容器内服务名可以用于服务端查询对象，不能直接交给浏览器，也不能在签名后随意替换主机名。
 
 ## 草稿属于作品，文件属于媒体
 
@@ -53,11 +55,12 @@ stateDiagram-v2
     state "已删除" as Deleted
     [*] --> Pending
     Pending --> Verifying : 主动确认
+    Pending --> Recycling : 放弃上传
     Pending --> Failed : HEAD 确认超限
     Pending --> Expired : 24 小时未确认
     Verifying --> Ready : 校验通过并绑定
     Verifying --> Failed : 格式或限制不符
-    Verifying --> Recycling : 换源目标过期
+    Verifying --> Recycling : 取消或换源目标过期
     Ready --> Recycling : 独占引用解除
     Expired --> Recycling
     Failed --> Recycling

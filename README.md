@@ -1,6 +1,6 @@
 # FrameTide · 帧潮
 
-已实现用户名注册、密码登录、查询当前用户、修改用户名和退出当前会话。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+已实现账号与会话管理、[视频直传与私密草稿预览](docs/uploads.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
 
 ## 本地启动
 
@@ -10,7 +10,7 @@
 make dev
 ```
 
-首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL 和 Redis，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，然后启动 Hertz。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
+首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务主题并准备 ffprobe 镜像。脚本同时启动 Hertz 和独立的 `media-worker` 进程。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
 
 ### 打开前端
 
@@ -26,17 +26,21 @@ npm run dev
 
 开发和本地预览时，Vite 将 `/api` 转发给本机 8080 端口。若后端在 8090，改用 `FT_API_URL=http://127.0.0.1:8090 npm run dev`。执行 `npm run build` 做类型检查和构建，部署 `web/dist` 时需为 `/api` 配置同源反向代理。
 
+登录后进入创作中心，选择 MP4 上传，校验成功后即可预览私密草稿。点击右上角头像进入账号管理。默认允许的上传来源为 `http://127.0.0.1:5173`。浏览器请使用页面给出的 127.0.0.1 地址。
+
+如果 8080 已被占用，在项目根目录执行 `FT_ADDR=127.0.0.1:18080 make dev`，再在 web 目录执行 `FT_API_URL=http://127.0.0.1:18080 npm run dev`。其他容器端口和联调方法见[上传说明](docs/uploads.md)。
+
 ### 查看监控
 
 运行 API 后另开一个终端执行 `make monitor`，访问 [Grafana 运行概览](http://127.0.0.1:3000/)。本地面板已预置，无需导入。执行 `make monitor-down` 仅停止监控。指标含义、端口、鉴权中间件与可选 pprof 见[监控说明](docs/monitoring.md)。
 
 ### 本地 Kafka
 
-执行 `make kafka` 启动单节点 KRaft。宿主机的 Go 客户端连接 `127.0.0.1:9092`，同一 Compose 网络的容器连接 `kafka:29092`。明文单副本仅供本地开发。现有账号 API 不依赖 Kafka，`make dev` 仍能独立启动。
+执行 `make kafka` 启动单节点 KRaft。宿主机的 Go 客户端连接 `127.0.0.1:9092`，同一 Compose 网络的容器连接 `kafka:29092`。明文单副本仅供本地开发。`make dev` 会调用 `make media-up`，其中已包含 Kafka。
 
 执行 `make kafka-smoke` 创建专用测试主题，以 franz-go 写入 100 条 JSON，收到确认后启动消费者，分批核对顺序和内容。重复执行可复用该主题。执行 `make kafka-down` 单独停止 Kafka，保留数据卷。
 
-当前已验证消息收发，视频回收 Worker 和 Outbox 尚处于设计阶段。见[事件写入策略与 WAL 对照实验](docs/events.md)。
+媒体校验和资源回收使用 Kafka 通知与状态补偿。首次公开发布和 Outbox 暂未接入。见[事件写入策略与 WAL 对照实验](docs/events.md)。
 
 ### 后端验证
 
@@ -48,14 +52,15 @@ make test
 make test-redis
 ```
 
-[验收脚本](scripts/smoke-auth.sh)使用随机名字执行真实 HTTP 请求，每轮在目标服务创建三个测试用户。只对开发环境运行。结束时在第一个终端按 Ctrl+C，再执行 `make down` 停止依赖，保留数据卷。
+[验收脚本](scripts/smoke-auth.sh)使用随机名字执行真实 HTTP 请求，每轮在目标服务创建三个测试用户。另可执行 `node scripts/smoke-media.mjs /path/to/valid.mp4` 验证上传流程，该脚本会在目标服务注册两个账号并留下测试草稿。只对开发环境运行。结束时在第一个终端按 Ctrl+C，再执行 `make down` 停止依赖，保留数据卷。
 
 | 入口 | 用途 |
 | --- | --- |
 | `make migrate` | 启动本地依赖并向前迁移，可重复执行 |
-| `make run` | 依赖和数据库已就绪时只启动 Go 服务 |
+| `make media-up` | 准备 RustFS、Kafka 主题和 ffprobe 镜像 |
+| `make run` / `make worker` | 依赖、数据库和迁移就绪后，分别启动 API / 媒体 Worker |
 | `FT_ADDR=127.0.0.1:8090 make dev` | 自定义 API 地址，验收时配合 `BASE_URL=http://127.0.0.1:8090 make smoke` |
-| `go run ./cmd/api` | 已配置 `FT_POSTGRES_DSN` 和 `FT_REDIS_URL` 时使用外部服务。需提前对目标数据库执行迁移，`make migrate` 仅面向本地 Compose |
+| `go run ./cmd/api` | 已配置外部数据库、Redis 和[对象存储参数](docs/uploads.md)时启动。需提前对目标数据库执行迁移，`make migrate` 仅面向本地 Compose |
 
 ## HTTP 接口
 

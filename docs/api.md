@@ -37,15 +37,15 @@
 | 11005 | 401 | 用户名或密码错误，统一处理不存在的账号 |
 | 11006 | 401 | 会话无效或已过期，清除本标签页令牌并提示重新登录 |
 
-后续预留 12xxx 给媒体、13xxx 给作品、14xxx 给互动、15xxx 给 Feed。新错误在 [apperr](../internal/apperr/error.go) 定义公开内容，在 [response](../internal/httpapi/response/response.go) 登记 HTTP 映射并补测试。包装错误的上下文仅供内部诊断，只有登记过的公开文案能进入响应。不得将请求体、原始密码、完整令牌、签名 URL、数据库错误或堆栈放进业务消息。
+[媒体上传接口](uploads.md)使用 12xxx，后续预留 13xxx 给作品、14xxx 给互动、15xxx 给 Feed。新错误在 [apperr](../internal/apperr/error.go) 定义公开内容，在 [response](../internal/httpapi/response/response.go) 登记 HTTP 映射并补测试。包装错误的上下文仅供内部诊断，只有登记过的公开文案能进入响应。不得将请求体、原始密码、完整令牌、签名 URL、数据库错误或堆栈放进业务消息。
 
 ## 媒体进度的 SSE 方案
 
-**已选 fetch + Bearer + SSE。** 这里记录未来上传链路的接入约定，当前五个用户接口仍然是普通 JSON。
+**已实现 fetch + Bearer + SSE。** [上传状态订阅](uploads.md)通过独立超时的 Hertz 路由接入，五个用户接口仍然是普通 JSON。
 
 SSE 定义服务端返回的事件格式，HTTP 请求仍可携带认证信息。浏览器内置 [EventSource 构造器](https://developer.mozilla.org/en-US/docs/Web/API/EventSource/EventSource) 只提供 URL 和 withCredentials 选项，没有自定义请求头参数。[fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch) 支持传入请求头，并能从响应体读取字节流。LLM 接口常以 POST 发送输入，再按 [SSE 格式](https://developers.openai.com/api/docs/guides/streaming-responses) 接收多次增量输出。
 
-前端继续使用当前登录签发的随机 Session Token。下面只展示连接建立，事件 URL 待媒体接口设计时确定。
+前端继续使用当前登录签发的随机 Session Token。下例中 eventsURL 对应 `/api/v1/media/{id}/events`。
 
 ```ts
 const res = await fetch(eventsURL, {
@@ -56,7 +56,7 @@ const res = await fetch(eventsURL, {
 
 - 在发送响应头前检查会话和素材归属。凭证无效时返回 401 与 11006。按 [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.3) 的建议，避免把令牌放在容易进入访问日志的 URL 中。
 - 成功后检查状态与 Content-Type，再用符合 [SSE 规范](https://html.spec.whatwg.org/multipage/server-sent-events.html) 的解析器处理流。网络分块与事件边界可以不一致。流开始后用事件表达任务成败，不能再改 HTTP 状态码或套用整段 JSON 响应。
-- 建议直传百分比由浏览器上传进度提供，服务器推送校验中、可用、失败等状态变化。客户端初次连接和重连读取最新状态，按媒体 ID 与状态代次忽略过期事件。任务终态、退出登录或页面卸载时终止连接。
-- fetch 需要显式管理取消、重连和凭证失效。长连接不沿用当前 v1 的 5 秒请求截止时间、服务端 10 秒写超时和前端 10 秒 JSON 超时。上线前还需验证会话过期与撤销、心跳、代理缓冲、慢客户端和断线恢复策略。
+- 直传百分比由浏览器上传进度提供，服务器推送校验中、可用、失败等状态变化。客户端初次连接和重连读取最新状态，按媒体 ID 与状态代次忽略过期事件。任务终态、退出登录或页面卸载时终止连接。
+- fetch 需要显式管理取消、重连和凭证失效。首版使用最长 8 秒的可重连事件流，小于服务端 10 秒写超时。前端单次订阅超时 15 秒。上线前还需验证会话过期与撤销、心跳、代理缓冲、慢客户端和断线恢复策略。
 
 本地 Chromium 传输实验中，原生 EventSource 忽略了额外的 headers 选项。fetch POST 成功携带随机 Bearer 凭证，浏览器先消费第一条事件，服务器收到确认后再发送第二条。该实验使用临时服务，不代表媒体业务已上线。

@@ -62,7 +62,7 @@
 
 ## 本地验证记录 · 2026-12-15
 
-`make kafka-smoke` 使用单节点 Kafka 4.4.0 和 franz-go。先确认 100 条 JSON 测试消息，再从本轮起始位点启动消费者，每次最多取 10 条，全部按序读回。这只验证单分区延后消费。现阶段没有接入媒体业务 Worker、Outbox Relay 或 CDC。
+`make kafka-smoke` 使用单节点 Kafka 4.4.0 和 franz-go。先确认 100 条 JSON 测试消息，再从本轮起始位点启动消费者，每次最多取 10 条，全部按序读回。这只验证单分区延后消费。媒体校验和回收 Worker 已在[上传阶段](uploads.md)单独接入。Outbox Relay 和 CDC 尚未接入。
 
 运行 [scripts/bench-outbox-wal.sh](../scripts/bench-outbox-wal.sh) 可在临时 PostgreSQL 18.6 容器复现实验。两组使用相同表结构、主键和待发部分索引，分别插入 1 万条 256 字节载荷，每批 200 行。按阶段取 WAL 插入位置差值，三次运行结果一致，单位为字节。
 
