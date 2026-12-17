@@ -21,6 +21,7 @@ import (
 	"frametide/internal/platform/monitor"
 	"frametide/internal/platform/snowflake"
 	"frametide/internal/user"
+	userpg "frametide/internal/user/postgres"
 )
 
 func env(key, fallback string) string {
@@ -91,7 +92,7 @@ func Run() error {
 		return errors.New("cannot reach Redis")
 	}
 
-	users, err := user.NewService(user.NewRepository(db), ids)
+	users, err := user.NewService(userpg.NewRepository(db), ids)
 	if err != nil {
 		return err
 	}

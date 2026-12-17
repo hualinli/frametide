@@ -8,7 +8,7 @@
 
 [用户服务](../internal/user/service.go)先规范化用户名，再在可串行化短事务中按用户名查当前持有人。注册只接受未占用的名称，改名允许保持同一账号原有名称或只修改大小写。Go 显式填写创建时间。密码哈希、雪花 ID 分配在事务外执行，重试不会重复计算密码哈希。
 
-[仓储](../internal/user/repository.go)沿用现有的 `lower(username)` 查询口径，保留原唯一索引兜底。可串行化事务发生冲突、死锁或并发碰到名字唯一索引时，最多执行三轮完整事务，重新检查所有权。只有服务层实际查到名称被占用才返回重名，重试耗尽返回存储错误。代价是注册和改名各额外查询一次，争用时可能重试。参见 [PostgreSQL 的事务重试说明](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html)。
+[PostgreSQL 仓储](../internal/user/postgres/repository.go)沿用现有的 `lower(username)` 查询口径，保留原唯一索引兜底。可串行化事务发生冲突、死锁或并发碰到名字唯一索引时，最多执行三轮完整事务，重新检查所有权。只有服务层实际查到名称被占用才返回重名，重试耗尽返回存储错误。代价是注册和改名各额外查询一次，争用时可能重试。参见 [PostgreSQL 的事务重试说明](https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html)。
 
 执行 `FT_TEST_USERS=1 go test -race -count=1 -run '^TestUsernameOwnership$' ./integration`，在独立的临时 PostgreSQL 容器中分别验证现有表和去掉用户名唯一索引、创建时间默认值的表。不接受开发库地址，不修改已发布的用户迁移。
 

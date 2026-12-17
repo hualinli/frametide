@@ -16,6 +16,7 @@ import (
 
 	"frametide/internal/platform/snowflake"
 	"frametide/internal/user"
+	userpg "frametide/internal/user/postgres"
 )
 
 // This test owns a disposable server. It never accepts an existing database DSN.
@@ -69,7 +70,7 @@ func TestUsernameOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc, err := user.NewService(user.NewRepository(db), ids)
+	svc, err := user.NewService(userpg.NewRepository(db), ids)
 	if err != nil {
 		t.Fatal(err)
 	}

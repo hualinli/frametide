@@ -11,16 +11,17 @@ import (
 	"github.com/alexedwards/argon2id"
 	"golang.org/x/text/unicode/norm"
 
+	"frametide/internal/apperr"
 	"frametide/internal/platform/snowflake"
 )
 
 var (
-	ErrInvalidUsername = errors.New("invalid username")
-	ErrInvalidPassword = errors.New("invalid password")
-	ErrUsernameTaken   = errors.New("username already taken")
-	ErrCredentials     = errors.New("invalid username or password")
+	ErrInvalidUsername = apperr.InvalidUsername
+	ErrInvalidPassword = apperr.InvalidPassword
+	ErrUsernameTaken   = apperr.UsernameTaken
+	ErrCredentials     = apperr.InvalidCredentials
 	ErrNotFound        = errors.New("user not found")
-	ErrBusy            = errors.New("password worker limit reached")
+	ErrBusy            = apperr.Busy
 )
 
 var usernamePattern = regexp.MustCompile(`^[\p{L}\p{N}_]{1,32}$`)
@@ -38,13 +39,13 @@ var passwordParams = &argon2id.Params{
 }
 
 type Service struct {
-	repo      *Repository
+	repo      Repository
 	ids       *snowflake.Generator
 	hashSlots chan struct{}
 	dummyHash string
 }
 
-func NewService(repo *Repository, ids *snowflake.Generator) (*Service, error) {
+func NewService(repo Repository, ids *snowflake.Generator) (*Service, error) {
 	// Missing users must still pay the cost of one normal password check.
 	dummy, err := argon2id.CreateHash("unused login placeholder", passwordParams)
 	if err != nil {
@@ -84,16 +85,16 @@ func (s *Service) Register(ctx context.Context, raw, password string) (User, err
 		return User{}, err
 	}
 	u := User{ID: id, Username: name}
-	a := account{User: u, PasswordHash: hash, CreatedAt: time.Now().UTC()}
-	err = s.repo.writeName(ctx, func(tx *Repository) error {
-		owner, err := tx.nameOwner(ctx, name)
+	createdAt := time.Now().UTC()
+	err = s.repo.WithinTx(ctx, func(tx NameWriter) error {
+		owner, err := tx.NameOwner(ctx, name)
 		if err != nil {
 			return err
 		}
 		if owner != 0 {
 			return ErrUsernameTaken
 		}
-		return tx.insert(ctx, a)
+		return tx.Insert(ctx, u, hash, createdAt)
 	})
 	if err != nil {
 		return User{}, err
@@ -102,14 +103,17 @@ func (s *Service) Register(ctx context.Context, raw, password string) (User, err
 }
 
 func (s *Service) Authenticate(ctx context.Context, raw, password string) (User, error) {
+	if raw == "" || password == "" {
+		return User{}, apperr.MissingCredentials
+	}
 	name, err := normalizeUsername(raw)
-	if err != nil || password == "" || utf8.RuneCountInString(password) > 128 {
+	if err != nil || utf8.RuneCountInString(password) > 128 {
 		return User{}, ErrCredentials
 	}
-	a, err := s.repo.byName(ctx, name)
+	u, hash, err := s.repo.Credentials(ctx, name)
 	missing := errors.Is(err, ErrNotFound)
 	if missing {
-		a.PasswordHash = s.dummyHash
+		hash = s.dummyHash
 	} else if err != nil {
 		return User{}, err
 	}
@@ -117,14 +121,14 @@ func (s *Service) Authenticate(ctx context.Context, raw, password string) (User,
 		return User{}, ErrBusy
 	}
 	defer func() { <-s.hashSlots }()
-	ok, err := argon2id.ComparePasswordAndHash(password, a.PasswordHash)
+	ok, err := argon2id.ComparePasswordAndHash(password, hash)
 	if err != nil {
 		return User{}, err
 	}
 	if missing || !ok {
 		return User{}, ErrCredentials
 	}
-	return a.User, nil
+	return u, nil
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (User, error) {
@@ -137,15 +141,15 @@ func (s *Service) Rename(ctx context.Context, id int64, raw string) (User, error
 		return User{}, err
 	}
 	u := User{ID: id, Username: name}
-	err = s.repo.writeName(ctx, func(tx *Repository) error {
-		owner, err := tx.nameOwner(ctx, name)
+	err = s.repo.WithinTx(ctx, func(tx NameWriter) error {
+		owner, err := tx.NameOwner(ctx, name)
 		if err != nil {
 			return err
 		}
 		if owner != 0 && owner != id {
 			return ErrUsernameTaken
 		}
-		return tx.rename(ctx, u)
+		return tx.Rename(ctx, u)
 	})
 	if err != nil {
 		return User{}, err

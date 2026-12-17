@@ -10,8 +10,9 @@
 | --- | --- |
 | [media](../../internal/media/asset.go) | 校验媒体探测结果，处理状态流转、签名期限、任务租约、版本、回收时间 |
 | [video](../../internal/video/video.go) | 核验作者、素材用途、作品状态及版本，判断能否播放、是否发分发事件，返回需要解除绑定的素材 ID |
-| 应用服务（待接入） | 加载快照，传入可信用户、时间和任务凭证，开启事务，调用领域方法和仓储，检查写入行数，提交后投递任务 |
-| Repository（SQL 草案） | 参数化读写、行锁、版本比较、事务提交与回滚。保留普通外键、非空、唯一性和最基本数值约束兜底 |
+| 应用服务（待接入） | 通过 [UoW](../architecture.md#跨模块事务) 划定边界，加载快照，传入可信用户、时间和任务凭证，调用领域方法和仓储，检查写入行数，提交后投递任务 |
+| UoW 持久化实现（待接入） | 开启事务、构造绑定同一事务的仓储、处理提交和回滚 |
+| Repository（SQL 草案） | 参数化读写、行锁、版本比较。保留普通外键、非空、唯一性和最基本数值约束兜底 |
 
 约束异常代表数据冲突或程序缺陷，应回滚并记录。禁止靠捕获唯一键冲突认定请求已经成功，禁止通过外键报错判断素材能否绑定。状态、时钟、令牌、重试次数、事件内容都由 Go 明确传入。本草案不使用触发器、生成列、数据库业务函数、默认值或级联修改。
 
@@ -99,16 +100,22 @@ erDiagram
 SQL 样例见[上传、任务、播放、删除](operations.sql)与[发布](publish.sql)。PREPARE 仅用于独立验证参数绑定。业务操作由应用层串联。以公开发布为例，以下是事务内的 Go 伪代码。
 
 ```go
-oldVersion := v.Version
-dispatch, err := v.Publish(actor, expectedVersion, visibility, source, now)
-if err != nil { return err }
-n, err := repo.StorePublication(ctx, tx, oldVersion, v)
-if err != nil { return err }
-if n != 1 { return ErrConflict }
-if dispatch {
-    return outbox.Append(ctx, tx, NewPublishedEvent(v))
-}
-return nil
+return s.uow.WithinTx(ctx, func(r PublishRepositories) error {
+    v, err := r.Video.Lock(ctx, videoID)
+    if err != nil { return err }
+    source, err := r.Media.Lock(ctx, v.SourceID)
+    if err != nil { return err }
+    oldVersion := v.Version
+    dispatch, err := v.Publish(actor, expectedVersion, visibility, source, s.clock.Now())
+    if err != nil { return err }
+    n, err := r.Video.StorePublication(ctx, oldVersion, v)
+    if err != nil { return err }
+    if n != 1 { return video.ErrConflict }
+    if dispatch {
+        return r.Outbox.Append(ctx, NewPublishedEvent(v))
+    }
+    return nil
+})
 ```
 
 事务由调用方控制，任一步返回错误都回滚。仓储只执行一次 `WHERE id = ? AND version = ?` 比较写入。版本不匹配返回零行，由 Go 重读当前结果，区分重复请求和过期编辑。丢失更新无法靠一次 Go 内存检查预防，版本比较必须与写入原子完成。
