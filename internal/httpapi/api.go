@@ -32,7 +32,7 @@ func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *mon
 	bind.EnableDecoderDisallowUnknownFields = true
 	h := server.New(
 		server.WithHostPorts(addr), server.WithBindConfig(bind),
-		server.WithMaxRequestBodySize(16<<10), server.WithHandleMethodNotAllowed(true),
+		server.WithMaxRequestBodySize(5_000_000), server.WithHandleMethodNotAllowed(true),
 		server.WithReadTimeout(5*time.Second), server.WithWriteTimeout(10*time.Second),
 		server.WithIdleTimeout(60*time.Second), server.WithExitWaitTime(8*time.Second),
 	)
@@ -96,7 +96,7 @@ func bindJSON(c *app.RequestContext, dst any) bool {
 	}
 	// BindJSON decodes one value. Reject trailing values and malformed UTF-8 too.
 	body := c.Request.Body()
-	if !utf8.Valid(body) || !json.Valid(body) || c.BindJSON(dst) != nil {
+	if len(body) > 16<<10 || !utf8.Valid(body) || !json.Valid(body) || c.BindJSON(dst) != nil {
 		response.Fail(c, apperr.InvalidJSON)
 		return false
 	}

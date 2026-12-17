@@ -23,6 +23,7 @@ type Tx interface {
 }
 type Store interface {
 	uow.UnitOfWork[Tx]
+	Query(context.Context, Filter) ([]Item, error)
 }
 type Objects interface {
 	Bucket() string

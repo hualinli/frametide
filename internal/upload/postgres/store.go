@@ -112,7 +112,7 @@ func readMany(db *gorm.DB, limit int) ([]media.Asset, error) {
 
 func (s *Store) List(ctx context.Context, owner, before int64, limit int) ([]media.Asset, error) {
 	db := s.db.WithContext(ctx).Where("owner_id=? AND kind=? AND state NOT IN ?", owner, media.Source, []string{"deleted", "expired"}).
-		Where("failure_code IS DISTINCT FROM 'cancelled'").Order("id DESC")
+		Where("failure_code IS DISTINCT FROM 'cancelled' AND (state <> 'recycling' OR failure_code IS NOT NULL)").Where("state <> 'ready' OR EXISTS (SELECT 1 FROM videos WHERE source_media_id=media_assets.id AND status='draft')").Order("id DESC")
 	if before > 0 {
 		db = db.Where("id < ?", before)
 	}

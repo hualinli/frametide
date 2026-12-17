@@ -50,3 +50,14 @@ func RequireSession(sessions SessionResolver, m *monitor.Metrics) app.HandlerFun
 		}
 	}
 }
+
+// OptionalSession only treats a missing Authorization header as anonymous.
+func OptionalSession(require app.HandlerFunc) app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
+		if len(c.GetHeader("Authorization")) == 0 {
+			c.Next(ctx)
+			return
+		}
+		require(ctx, c)
+	}
+}

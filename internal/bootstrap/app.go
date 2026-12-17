@@ -147,6 +147,7 @@ func run(lifetime context.Context, worker bool) error {
 	}
 	defer stop()
 	api := httpapi.New(addr, users, sessions, metrics)
+	httpapi.RegisterVideos(api, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterUploads(api, uploads, jobs, middleware.RequireSession(sessions, metrics))
 	slog.Info("starting FrameTide", "addr", addr, "node", node)
 	api.Spin()
