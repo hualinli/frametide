@@ -90,7 +90,7 @@ func TestFencing(t *testing.T) {
 
 func TestCompensationKeepsGeneration(t *testing.T) {
 	a := fresh(t)
-	if err := a.Confirm(2, 1000, "checksum", start, start); err != nil {
+	if err := a.Confirm(2, a.DeclaredBytes, "checksum", start, start); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Reschedule(start, start.Add(time.Minute)); err != nil || a.StateVersion != 2 || a.Revision != 3 {

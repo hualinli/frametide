@@ -25,4 +25,9 @@ var (
 	MissingCredentials = &Error{11004, "请输入用户名和密码。"}
 	InvalidCredentials = &Error{11005, "用户名或密码不正确，请重试。"}
 	InvalidSession     = &Error{11006, "登录已过期，请重新登录。"}
+
+	InvalidUpload  = &Error{12001, "请选择不超过 500 MB 的 MP4 文件并提供有效的上传标识。"}
+	UploadConflict = &Error{12002, "上传状态已变化，请刷新后再试。"}
+	UploadExpired  = &Error{12003, "上传凭证已过期，请重新选择文件。"}
+	ObjectMissing  = &Error{12004, "未找到上传文件，请先完成传输。"}
 )

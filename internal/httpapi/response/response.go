@@ -45,6 +45,10 @@ var statuses = map[*apperr.Error]int{
 	apperr.MissingCredentials: http.StatusBadRequest,
 	apperr.InvalidCredentials: http.StatusUnauthorized,
 	apperr.InvalidSession:     http.StatusUnauthorized,
+	apperr.InvalidUpload:      http.StatusBadRequest,
+	apperr.UploadConflict:     http.StatusConflict,
+	apperr.UploadExpired:      http.StatusGone,
+	apperr.ObjectMissing:      http.StatusConflict,
 }
 
 func Fail(c *app.RequestContext, err error) {

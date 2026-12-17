@@ -81,7 +81,7 @@ func NewUpload(u Upload, now time.Time) (Asset, error) {
 		return Asset{}, ErrAsset
 	}
 	return Asset{Upload: u, State: Pending, Revision: 1, StateVersion: 1, CreatedAt: now, UpdatedAt: now,
-		PutExpiresAt: now.Add(30 * time.Minute), ConfirmDeadline: now.Add(24 * time.Hour)}, nil
+		PutExpiresAt: now.Add(30 * time.Minute), ConfirmDeadline: now.Add(24 * time.Hour), NextCheckAt: now.Add(24 * time.Hour)}, nil
 }
 
 func (a *Asset) touch(now time.Time) {
@@ -116,7 +116,7 @@ func (a *Asset) Confirm(owner, size int64, etag string, now, checkAt time.Time) 
 		return ErrAsset
 	}
 	a.Bytes, a.ETag = size, etag
-	if size == 0 || size > MaxBytes {
+	if size == 0 || size > MaxBytes || size != a.DeclaredBytes {
 		a.FailureCode = "invalid_size"
 		a.move(Failed, now, now)
 	} else {
@@ -193,13 +193,38 @@ func (a *Asset) Recycle(bound bool, token uuid.UUID, now time.Time, margin time.
 	default:
 		return ErrState
 	}
+	a.scheduleRemoval(now, margin)
+	return nil
+}
+
+// Cancel fences any in-flight verification. A bound draft requires a separate delete operation.
+func (a *Asset) Cancel(now time.Time, margin time.Duration) error {
+	if margin < 0 || a.PutExpiresAt.IsZero() {
+		return ErrState
+	}
+	switch a.State {
+	case Recycling:
+		if a.FailureCode != "cancelled" {
+			a.FailureCode = "cancelled"
+			a.touch(now)
+		}
+		return nil
+	case Pending, Verifying, Failed, Expired:
+		a.FailureCode = "cancelled"
+		a.scheduleRemoval(now, margin)
+		return nil
+	default:
+		return ErrState
+	}
+}
+
+func (a *Asset) scheduleRemoval(now time.Time, margin time.Duration) {
 	earliest := a.PutExpiresAt.Add(margin)
 	if now.After(earliest) {
 		earliest = now
 	}
 	a.DeleteNotBefore = earliest
 	a.move(Recycling, now, earliest)
-	return nil
 }
 
 func (a *Asset) FinishReclaim(token uuid.UUID, now time.Time) error {
