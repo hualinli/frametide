@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+
+	"frametide/internal/apperr"
 )
 
-var ErrInvalidSession = errors.New("invalid or expired session")
+var ErrInvalidSession = apperr.InvalidSession
 
 type Sessions struct {
 	client *redis.Client

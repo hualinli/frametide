@@ -80,8 +80,18 @@ func TestSessionAndHTTPMetrics(t *testing.T) {
 			t.Fatalf("invalid or reused request ID: %q", id)
 		}
 		ids[id] = true
+		if req.status == 401 || req.status == 503 {
+			var failure struct {
+				Code int
+				Data json.RawMessage
+			}
+			want := map[int]int{401: 11006, 503: 10004}[req.status]
+			if json.Unmarshal(w.Body.Bytes(), &failure) != nil || failure.Code != want || string(failure.Data) != "null" {
+				t.Fatalf("unexpected auth error: %s", w.Body.String())
+			}
+		}
 		if req.status == 500 {
-			if w.Body.String() != `{"error":"internal_error"}` || w.Header().Get("Set-Cookie") != "" || w.Header().Get("Cache-Control") != "no-store" {
+			if w.Body.String() != `{"code":10000,"message":"服务器内部错误，请稍后重试。","data":null}` || w.Header().Get("Set-Cookie") != "" || w.Header().Get("Cache-Control") != "no-store" {
 				t.Fatalf("unexpected panic response: %s", w.Body.String())
 			}
 		}

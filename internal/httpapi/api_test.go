@@ -18,18 +18,20 @@ func TestRequestsRejectedBeforeAccessingStorage(t *testing.T) {
 	for _, tc := range []struct {
 		method, path, body, mediaType string
 		status                        int
-		code                          string
+		code                          int
 	}{
-		{"POST", "/auth/register", `{}`, "text/plain", 415, "expected_json"},
-		{"POST", "/auth/register", `{"username":"帧潮","password":"abcd1234","id":"42"}`, "application/json", 400, "invalid_json"},
-		{"POST", "/auth/register", `{} {}`, "application/json", 400, "invalid_json"},
-		{"POST", "/auth/register", `{"username":"帧潮","password":"abc"}`, "application/json; charset=utf-8", 400, "invalid_password"},
-		{"POST", "/auth/login", `{"username":"admin"}`, "application/json", 400, "missing_credentials"},
-		{"POST", "/auth/logout", "", "", 401, "invalid_session"},
-		{"GET", "/users/me", "", "", 401, "invalid_session"},
-		{"PATCH", "/users/me/username", `{"username":"abc"}`, "application/json", 401, "invalid_session"},
+		{"GET", "/unknown", "", "", 404, 10005},
+		{"GET", "/auth/login", "", "", 405, 10006},
+		{"POST", "/auth/register", `{}`, "text/plain", 415, 10002},
+		{"POST", "/auth/register", `{"username":"帧潮","password":"abcd1234","id":"42"}`, "application/json", 400, 10001},
+		{"POST", "/auth/register", `{} {}`, "application/json", 400, 10001},
+		{"POST", "/auth/register", `{"username":"帧潮","password":"abc"}`, "application/json; charset=utf-8", 400, 11002},
+		{"POST", "/auth/login", `{"username":"admin"}`, "application/json", 400, 11004},
+		{"POST", "/auth/logout", "", "", 401, 11006},
+		{"GET", "/users/me", "", "", 401, 11006},
+		{"PATCH", "/users/me/username", `{"username":"abc"}`, "application/json", 401, 11006},
 	} {
-		t.Run(tc.path+"/"+tc.code, func(t *testing.T) {
+		t.Run(tc.method+tc.path, func(t *testing.T) {
 			r := ut.PerformRequest(h.Engine, tc.method, "/api/v1"+tc.path,
 				&ut.Body{Body: strings.NewReader(tc.body), Len: len(tc.body)},
 				ut.Header{Key: "Content-Type", Value: tc.mediaType})
@@ -37,10 +39,12 @@ func TestRequestsRejectedBeforeAccessingStorage(t *testing.T) {
 				t.Fatal("missing request ID")
 			}
 			var resp struct {
-				Error string `json:"error"`
+				Code    int             `json:"code"`
+				Message string          `json:"message"`
+				Data    json.RawMessage `json:"data"`
 			}
-			if err := json.Unmarshal(r.Body.Bytes(), &resp); err != nil || r.Code != tc.status || resp.Error != tc.code {
-				t.Fatalf("got %d %s, want %d %s", r.Code, r.Body.String(), tc.status, tc.code)
+			if err := json.Unmarshal(r.Body.Bytes(), &resp); err != nil || r.Code != tc.status || resp.Code != tc.code || resp.Message == "" || string(resp.Data) != "null" {
+				t.Fatalf("got %d %s, want %d %d", r.Code, r.Body.String(), tc.status, tc.code)
 			}
 		})
 	}

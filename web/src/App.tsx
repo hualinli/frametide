@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, Moon, Pencil, Sun, UserRound, Copy } from 'lucide-react'
-import { api, ApiError, describe, type User } from './api'
+import { api, ApiError, describe, INVALID_SESSION, type User } from './api'
 
 const SESSION = 'frametide.session'
 const REMEMBERED = 'frametide.username'
@@ -121,7 +121,7 @@ function Profile({ user, token, onChange, onExit }: {
     setMessage('')
     setBusy(true)
     try { await action() } catch (err) {
-      if (err instanceof ApiError && err.code === 'invalid_session') onExit(err.message)
+      if (err instanceof ApiError && err.code === INVALID_SESSION) onExit(err.message)
       else setError(describe(err))
     } finally { setBusy(false) }
   }
@@ -208,7 +208,7 @@ export default function App() {
       if (!controller.signal.aborted) setUser(result.user)
     }).catch(err => {
       if (controller.signal.aborted) return
-      if (err instanceof ApiError && err.code === 'invalid_session') exit(err.message)
+      if (err instanceof ApiError && err.code === INVALID_SESSION) exit(err.message)
       else setNotice(describe(err))
     })
     return () => controller.abort()

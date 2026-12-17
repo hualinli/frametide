@@ -59,15 +59,17 @@ make test-redis
 
 ## HTTP 接口
 
+普通接口返回 `code`、`message`、`data`。成功时 `code` 为 0，业务字段放在 `data` 里。详见[响应及错误码](docs/api.md)。
+
 请求体使用 `application/json`。用户名可修改，支持 1–32 个 Unicode 字母、数字或下划线。会去除首尾空白并作 NFC 规范化，按数据库 `lower(username)` 判重和登录，保留展示大小写。密码为 8–128 个字符，不能全是空白，保留原始输入。
 
 | 方法和路径 | 输入 | 成功 |
 | --- | --- | --- |
-| `POST /api/v1/auth/register` | `username`、`password` | 201，返回 `user`，需要另行登录 |
-| `POST /api/v1/auth/login` | `username`、`password` | 200，返回 `user`、`token`、`token_type` |
-| `GET /api/v1/users/me` | Bearer 凭证 | 200，返回 `user` |
-| `PATCH /api/v1/users/me/username` | Bearer 凭证和新 `username` | 200，返回相同 ID 和新用户名 |
-| `POST /api/v1/auth/logout` | Bearer 凭证 | 204，撤销当前会话，重复撤销不报错 |
+| `POST /api/v1/auth/register` | `username`、`password` | 201，返回 `data.user`，需要另行登录 |
+| `POST /api/v1/auth/login` | `username`、`password` | 200，返回 `data.user`、`data.token` 和 `data.token_type` |
+| `GET /api/v1/users/me` | Bearer 凭证 | 200，返回 `data.user` |
+| `PATCH /api/v1/users/me/username` | Bearer 凭证和新 `username` | 200，`data.user` 返回相同 ID 和新用户名 |
+| `POST /api/v1/auth/logout` | Bearer 凭证 | 200，`data` 为 null，重复撤销不报错 |
 
 `user` 只包含 `id` 和 `username`。雪花 ID 在 PostgreSQL 中用 `BIGINT`，HTTP 响应用十进制字符串。改名后原有会话不变，之后用新名字登录，旧名字可再次注册。
 
@@ -81,7 +83,7 @@ name="帧潮_$(openssl rand -hex 4)"
 password="$(openssl rand -hex 16)"
 payload=$(printf '{"username":"%s","password":"%s"}' "$name" "$password")
 printf '%s' "$payload" | curl -fsS --json @- "$api/auth/register" | jq .
-token=$(printf '%s' "$payload" | curl -fsS --json @- "$api/auth/login" | jq -er .token)
+token=$(printf '%s' "$payload" | curl -fsS --json @- "$api/auth/login" | jq -er .data.token)
 printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- "$api/users/me" | jq .
 printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -H @- -X PATCH \
   --json "{\"username\":\"${name}_new\"}" "$api/users/me/username" | jq .
@@ -89,7 +91,7 @@ printf 'Authorization: Bearer %s\n' "$token" | curl -si -H @- -X POST "$api/auth
 unset token payload password
 ```
 
-常见错误体形如 `{"error":"username_taken"}`。输入不合规返回 400，缺少 JSON 媒体类型返回 415，用户名冲突返回 409。凭据不匹配统一返回 401 与 `invalid_credentials`，令牌无效或已过期返回 401 与 `invalid_session`。哈希工作槽满时返回 429，后端暂时不可用时返回 503。
+重名时返回 HTTP 409 和 `{"code":11003,"message":"这个用户名已被使用，请换一个。","data":null}`。密码错误和会话过期均使用 HTTP 401，业务码分别为 `11005` 和 `11006`。前端只在收到 `11006` 时将会话视为失效。
 
 ## 设计与限制
 

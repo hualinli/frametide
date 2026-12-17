@@ -27,7 +27,7 @@ FrameTide 采用 [Prometheus Go 客户端](https://pkg.go.dev/github.com/prometh
 
 1. [RequestID](../internal/httpapi/middleware/request_id.go) 为进入中间件链的每个请求生成 UUID v4。客户端可从响应头 `X-Request-ID` 读取，服务端通过 `middleware.GetRequestID(ctx)` 取得。公网入口忽略客户端自带的 ID，同一次业务操作的重试会得到新 ID。
 2. [AccessLog](../internal/httpapi/middleware/access_log.go) 和 [ObserveHTTP](../internal/httpapi/middleware/metrics.go) 分别记录访问日志和指标。两者在内层返回后读取最终状态码，包括鉴权拒绝和恢复后的 500。HTTP 指标的耗时不含访问日志输出、网络传输和前置协议解析。
-3. [Recovery](../internal/httpapi/middleware/recovery.go) 沿用 Hertz 的异常捕获，在回调中记录请求 ID、异常类型和堆栈。对于当前的非流式 API，若处理函数 panic，会清空尚未发送的响应并返回 HTTP 500 和 `{"error":"internal_error"}`。
+3. [Recovery](../internal/httpapi/middleware/recovery.go) 沿用 Hertz 的异常捕获，在回调中记录请求 ID、异常类型和堆栈。对于当前的非流式 API，若处理函数 panic，会清空尚未发送的响应并返回 HTTP 500 和 `{"code":10000,"message":"服务器内部错误，请稍后重试。","data":null}`。
 4. [Timeout](../internal/httpapi/middleware/timeout.go) 为 v1 接口设置 5 秒的 context 截止时间。下游查询必须传递并响应这个 context，耗时计算不会被强制终止。
 5. [RequireSession](../internal/httpapi/middleware/auth.go) 只在受保护组执行。读取凭证、调用一次 Resolve，成功后由 `middleware.UserID(c)` 取回精确的 int64。会话无效返回 401，依赖异常返回 503，两者都终止调用。业务权限由业务模块继续判断。
 
@@ -37,7 +37,7 @@ FrameTide 采用 [Prometheus Go 客户端](https://pkg.go.dev/github.com/prometh
 
 即使只有一个 API 进程，也会同时处理多次同路径的请求。用 `curl -i http://127.0.0.1:8080/api/v1/users/me` 或浏览器网络面板取得响应头中的 ID，在 API 日志里查找对应的 `request_id`。发生 panic 时同一个 ID 会出现在访问日志和异常日志中。它不作为登录凭证、幂等键或 Prometheus 标签。
 
-访问日志仅包含请求 ID、方法、路由模板、状态和耗时。未知路由归为 `unmatched`。用户 ID、原始路径、查询参数、密码、令牌、SQL 和 Redis 键均不作为指标标签。
+访问日志仅包含请求 ID、方法、路由模板、状态、业务码和耗时。未知路由归为 `unmatched`。用户 ID、原始路径、查询参数、密码、令牌、SQL 和 Redis 键均不作为指标标签。
 
 ## 怎么看数据
 

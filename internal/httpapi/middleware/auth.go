@@ -8,7 +8,9 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 
+	"frametide/internal/apperr"
 	"frametide/internal/auth"
+	"frametide/internal/httpapi/response"
 	"frametide/internal/platform/monitor"
 )
 
@@ -28,11 +30,6 @@ func Bearer(c *app.RequestContext) string {
 	return token
 }
 
-func Unauthorized(c *app.RequestContext) {
-	c.Header("WWW-Authenticate", "Bearer")
-	c.AbortWithStatusJSON(401, map[string]string{"error": "invalid_session"})
-}
-
 // RequireSession checks identity once per protected request. Business authorization stays in the handler.
 func RequireSession(sessions SessionResolver, m *monitor.Metrics) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
@@ -42,10 +39,10 @@ func RequireSession(sessions SessionResolver, m *monitor.Metrics) app.HandlerFun
 		switch {
 		case errors.Is(err, auth.ErrInvalidSession):
 			m.SessionDuration.WithLabelValues("invalid").Observe(elapsed)
-			Unauthorized(c)
+			response.Fail(c, auth.ErrInvalidSession)
 		case err != nil:
 			m.SessionDuration.WithLabelValues("error").Observe(elapsed)
-			c.AbortWithStatusJSON(503, map[string]string{"error": "service_unavailable"})
+			response.Fail(c, apperr.Unavailable)
 		default:
 			m.SessionDuration.WithLabelValues("ok").Observe(elapsed)
 			c.Set(identityKey, id)

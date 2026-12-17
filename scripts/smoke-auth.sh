@@ -28,50 +28,51 @@ request() {
   body=${reply%???}
   printf '%s  HTTP %s\n' "$label" "$status"
   [[ $status == "$expected" ]] || fail "预期 HTTP $expected"
-  if [[ $status == 204 ]]; then
-    [[ -z $body ]] || fail '登出响应应为空'
-  elif [[ -n $body ]]; then
-    field 'all(.. | objects; (has("password_hash") or has("password")) | not)' >/dev/null
-  elif [[ $status == 2* ]]; then
-    fail '缺少成功响应正文'
+  field 'keys == ["code","data","message"] and (.message | type == "string" and length > 0) and
+    all(.. | objects; (has("password_hash") or has("password") or has("PasswordHash")) | not)' >/dev/null
+  if [[ $status == 2* ]]; then
+    field '.code == 0 and .message == "success"' >/dev/null
+  else
+    field --argjson expectedCode "${7:?expected error code}" '.data == null and .code == $expectedCode' >/dev/null
   fi
 }
 
 check_user() {
   field --arg id "$user_id" --arg name "$1" \
-    '.user.id == $id and .user.username == $name' >/dev/null
+    '.data.user.id == $id and .data.user.username == $name' >/dev/null
 }
 
 login() {
   request "$2" POST /auth/login 200 "$(credentials "$1")"
   check_user "$1"
-  token=$(field 'select(.token_type == "Bearer") | .token | strings | select(test("^[A-Za-z0-9_-]+$"))')
+  token=$(field 'select(.data.token_type == "Bearer") | .data.token | strings | select(test("^[A-Za-z0-9_-]+$"))')
 }
 
 logout() {
-  request 登出 POST /auth/logout 204 '' "$token"
-  request 已撤销会话 GET /users/me 401 '' "$token"
+  request 登出 POST /auth/logout 200 '' "$token"
+  field '.data == null' >/dev/null
+  request 已撤销会话 GET /users/me 401 '' "$token" 11006
 }
 
-request 非法注册参数 POST /auth/register 400 '{}'
+request 非法注册参数 POST /auth/register 400 '{}' '' 11001
 request 注册 POST /auth/register 201 "$(credentials "$first")"
-user_id=$(field '.user.id | strings | select(test("^[1-9][0-9]*$"))')
+user_id=$(field '.data.user.id | strings | select(test("^[1-9][0-9]*$"))')
 check_user "$first"
-request 重复注册 POST /auth/register 409 "$(credentials "$first")"
-request 大小写冲突 POST /auth/register 409 "$(credentials "A$suffix")"
+request 重复注册 POST /auth/register 409 "$(credentials "$first")" '' 11003
+request 大小写冲突 POST /auth/register 409 "$(credentials "A$suffix")" '' 11003
 request 注册第二个账号 POST /auth/register 201 "$(credentials "$taken")"
-request 未登录读取 GET /users/me 401
-request 未登录改名 PATCH /users/me/username 401 "$(name_only "$renamed")"
-request 错误密码 POST /auth/login 401 "$(credentials "$first" "${password}x")"
+request 未登录读取 GET /users/me 401 '' '' 11006
+request 未登录改名 PATCH /users/me/username 401 "$(name_only "$renamed")" '' 11006
+request 错误密码 POST /auth/login 401 "$(credentials "$first" "${password}x")" '' 11005
 login "$first" 登录
 request 查询本人 GET /users/me 200 '' "$token"
 check_user "$first"
-request 改名冲突 PATCH /users/me/username 409 "$(name_only "$taken")" "$token"
+request 改名冲突 PATCH /users/me/username 409 "$(name_only "$taken")" "$token" 11003
 request 改名 PATCH /users/me/username 200 "$(name_only "$renamed")" "$token"
 check_user "$renamed"
 request 改名后查询 GET /users/me 200 '' "$token"
 check_user "$renamed"
-request 旧用户名登录 POST /auth/login 401 "$(credentials "$first")"
+request 旧用户名登录 POST /auth/login 401 "$(credentials "$first")" '' 11005
 logout
 login "$renamed" 新用户名登录
 logout

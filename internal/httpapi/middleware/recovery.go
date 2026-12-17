@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net/http"
+
+	"frametide/internal/apperr"
+	"frametide/internal/httpapi/response"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/middlewares/server/recovery"
@@ -22,6 +24,6 @@ func Recovery(logger *slog.Logger) app.HandlerFunc {
 		c.Response.Reset()
 		c.Header(requestIDHeader, id)
 		c.Header("Cache-Control", "no-store")
-		c.AbortWithStatusJSON(http.StatusInternalServerError, map[string]string{"error": "internal_error"})
+		response.Fail(c, apperr.Internal)
 	}))
 }

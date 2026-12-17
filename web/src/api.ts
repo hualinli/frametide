@@ -1,20 +1,13 @@
 export type User = { id: string; username: string }
 export type Credentials = { username: string; password: string }
 
-const messages: Record<string, string> = {
-  invalid_username: '用户名需为 1–32 个字母、数字或下划线，支持中文。',
-  invalid_password: '密码需为 8–128 个字符，不能全是空白。',
-  username_taken: '这个用户名已被使用，请换一个。',
-  missing_credentials: '请输入用户名和密码。',
-  invalid_credentials: '用户名或密码不正确，请重试。',
-  invalid_session: '登录已过期，请重新登录。',
-  too_many_requests: '请求过于频繁，请稍后重试。',
-  service_unavailable: '服务暂时不可用，请稍后重试。',
-}
+export const INVALID_SESSION = 11006
+
+type Envelope<T> = { code: number; message: string; data: T }
 
 export class ApiError extends Error {
-  constructor(public code: string) {
-    super(messages[code] || '请求未完成，请稍后再试。')
+  constructor(public code: number, message: string, public requestId: string | null) {
+    super(message)
   }
 }
 
@@ -34,10 +27,15 @@ async function request<T>(
     method, headers, body: data ? JSON.stringify(data) : undefined,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
-  if (res.status === 204) return undefined as T
-  const body = await res.json().catch(() => null)
-  if (!res.ok || !body) throw new ApiError(body?.error ?? 'service_unavailable')
-  return body
+  const requestId = res.headers.get('X-Request-ID')
+  const body: Envelope<T> | null = await res.json().catch(() => null)
+  if (!body || !Number.isInteger(body.code) || typeof body.message !== 'string' || !('data' in body)) {
+    throw new ApiError(10004, '服务暂时不可用，请稍后重试。', requestId)
+  }
+  if (!res.ok || body.code !== 0) {
+    throw new ApiError(body.code, body.message, requestId)
+  }
+  return body.data
 }
 
 export const api = {
@@ -46,7 +44,7 @@ export const api = {
   me: (token: string, signal: AbortSignal) => request<{ user: User }>('/users/me', 'GET', undefined, token, signal),
   rename: (token: string, username: string) =>
     request<{ user: User }>('/users/me/username', 'PATCH', { username }, token),
-  logout: (token: string) => request<void>('/auth/logout', 'POST', undefined, token),
+  logout: (token: string) => request<null>('/auth/logout', 'POST', undefined, token),
 }
 
 export function describe(error: unknown) {

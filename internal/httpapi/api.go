@@ -14,8 +14,10 @@ import (
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/app/server/binding"
 
+	"frametide/internal/apperr"
 	"frametide/internal/auth"
 	"frametide/internal/httpapi/middleware"
+	"frametide/internal/httpapi/response"
 	"frametide/internal/platform/monitor"
 	"frametide/internal/user"
 )
@@ -30,7 +32,7 @@ func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *mon
 	bind.EnableDecoderDisallowUnknownFields = true
 	h := server.New(
 		server.WithHostPorts(addr), server.WithBindConfig(bind),
-		server.WithMaxRequestBodySize(16<<10),
+		server.WithMaxRequestBodySize(16<<10), server.WithHandleMethodNotAllowed(true),
 		server.WithReadTimeout(5*time.Second), server.WithWriteTimeout(10*time.Second),
 		server.WithIdleTimeout(60*time.Second), server.WithExitWaitTime(8*time.Second),
 	)
@@ -41,6 +43,8 @@ func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *mon
 		middleware.ObserveHTTP(metrics),
 		middleware.Recovery(logger),
 	)
+	h.NoRoute(func(_ context.Context, c *app.RequestContext) { response.Fail(c, apperr.NotFound) })
+	h.NoMethod(func(_ context.Context, c *app.RequestContext) { response.Fail(c, apperr.MethodNotAllowed) })
 	a := handlers{users, sessions}
 	v1 := h.Group("/api/v1", middleware.Timeout(5*time.Second), func(ctx context.Context, c *app.RequestContext) {
 		c.Header("Cache-Control", "no-store")
@@ -55,29 +59,29 @@ func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *mon
 	return h
 }
 
-func abort(c *app.RequestContext, status int, code string) {
-	c.AbortWithStatusJSON(status, map[string]string{"error": code})
+func fail(c *app.RequestContext, err error) {
+	if errors.Is(err, user.ErrNotFound) {
+		err = auth.ErrInvalidSession
+	}
+	response.Fail(c, err)
 }
 
-func fail(c *app.RequestContext, err error) {
-	switch {
-	case errors.Is(err, user.ErrInvalidUsername):
-		abort(c, 400, "invalid_username")
-	case errors.Is(err, user.ErrInvalidPassword):
-		abort(c, 400, "invalid_password")
-	case errors.Is(err, user.ErrUsernameTaken):
-		abort(c, 409, "username_taken")
-	case errors.Is(err, user.ErrCredentials):
-		abort(c, 401, "invalid_credentials")
-	case errors.Is(err, auth.ErrInvalidSession), errors.Is(err, user.ErrNotFound):
-		middleware.Unauthorized(c)
-	case errors.Is(err, user.ErrBusy):
-		c.Header("Retry-After", "1")
-		abort(c, 429, "too_many_requests")
-	default:
-		abort(c, 503, "service_unavailable")
-	}
+type userDTO struct {
+	ID       int64  `json:"id,string"`
+	Username string `json:"username"`
 }
+
+type userData struct {
+	User userDTO `json:"user"`
+}
+
+type loginData struct {
+	User      userDTO `json:"user"`
+	Token     string  `json:"token"`
+	TokenType string  `json:"token_type"`
+}
+
+func identity(u user.User) userDTO { return userDTO{ID: u.ID, Username: u.Username} }
 
 type credentials struct {
 	Username string `json:"username"`
@@ -87,13 +91,13 @@ type credentials struct {
 func bindJSON(c *app.RequestContext, dst any) bool {
 	mediaType, _, err := mime.ParseMediaType(string(c.GetHeader("Content-Type")))
 	if err != nil || mediaType != "application/json" {
-		abort(c, http.StatusUnsupportedMediaType, "expected_json")
+		response.Fail(c, apperr.ExpectedJSON)
 		return false
 	}
 	// BindJSON decodes one value. Reject trailing values and malformed UTF-8 too.
 	body := c.Request.Body()
 	if !utf8.Valid(body) || !json.Valid(body) || c.BindJSON(dst) != nil {
-		abort(c, 400, "invalid_json")
+		response.Fail(c, apperr.InvalidJSON)
 		return false
 	}
 	return true
@@ -109,16 +113,12 @@ func (a handlers) register(ctx context.Context, c *app.RequestContext) {
 		fail(c, err)
 		return
 	}
-	c.JSON(201, map[string]any{"user": u})
+	response.Success(c, http.StatusCreated, userData{User: identity(u)})
 }
 
 func (a handlers) login(ctx context.Context, c *app.RequestContext) {
 	var in credentials
 	if !bindJSON(c, &in) {
-		return
-	}
-	if in.Username == "" || in.Password == "" {
-		abort(c, 400, "missing_credentials")
 		return
 	}
 	u, err := a.users.Authenticate(ctx, in.Username, in.Password)
@@ -128,10 +128,10 @@ func (a handlers) login(ctx context.Context, c *app.RequestContext) {
 	}
 	token, err := a.sessions.Create(ctx, u.ID)
 	if err != nil {
-		fail(c, err)
+		response.Fail(c, apperr.Unavailable)
 		return
 	}
-	c.JSON(200, map[string]any{"user": u, "token": token, "token_type": "Bearer"})
+	response.Success(c, http.StatusOK, loginData{User: identity(u), Token: token, TokenType: "Bearer"})
 }
 
 func (a handlers) me(ctx context.Context, c *app.RequestContext) {
@@ -140,7 +140,7 @@ func (a handlers) me(ctx context.Context, c *app.RequestContext) {
 		fail(c, err)
 		return
 	}
-	c.JSON(200, map[string]any{"user": u})
+	response.Success(c, http.StatusOK, userData{User: identity(u)})
 }
 
 func (a handlers) rename(ctx context.Context, c *app.RequestContext) {
@@ -155,7 +155,7 @@ func (a handlers) rename(ctx context.Context, c *app.RequestContext) {
 		fail(c, err)
 		return
 	}
-	c.JSON(200, map[string]any{"user": u})
+	response.Success(c, http.StatusOK, userData{User: identity(u)})
 }
 
 // Revoke is idempotent, even if the previous response was lost.
@@ -166,8 +166,8 @@ func (a handlers) logout(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	if err := a.sessions.Revoke(ctx, token); err != nil {
-		fail(c, err)
+		response.Fail(c, apperr.Unavailable)
 		return
 	}
-	c.Status(http.StatusNoContent)
+	response.Success(c, http.StatusOK, nil)
 }

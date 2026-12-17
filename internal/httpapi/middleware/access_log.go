@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/cloudwego/hertz/pkg/app"
+
+	"frametide/internal/httpapi/response"
 )
 
 func AccessLog(logger *slog.Logger) app.HandlerFunc {
@@ -21,6 +23,6 @@ func AccessLog(logger *slog.Logger) app.HandlerFunc {
 		logger.LogAttrs(ctx, level, "http request",
 			slog.String("request_id", GetRequestID(ctx)),
 			slog.String("method", method), slog.String("route", route),
-			slog.Int("status", status), slog.Duration("duration", time.Since(start)))
+			slog.Int("status", status), slog.Int("code", response.Code(c)), slog.Duration("duration", time.Since(start)))
 	}
 }
