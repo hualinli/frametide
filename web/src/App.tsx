@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, Moon, Pencil, Sun, UserRound, Copy } from 'lucide-react'
 import { api, ApiError, describe, INVALID_SESSION, type User } from './api'
+import Studio from './Studio'
 
 const SESSION = 'frametide.session'
 const REMEMBERED = 'frametide.username'
@@ -215,10 +216,19 @@ export default function App() {
   }, [token, user, retry])
 
   useEffect(() => {
-    document.title = (user ? '我的账号' : '账号登录与注册') + ' · 帧潮 FrameTide'
+    document.title = (user ? '创作中心' : '账号登录与注册') + ' · 帧潮 FrameTide'
   }, [user])
 
   const themeLabel = dark ? '切换到浅色模式' : '切换到深色模式'
+  const themeButton = (<button className="theme icon" title={themeLabel} aria-label={themeLabel} onClick={() => {
+          localStorage.setItem(THEME, dark ? 'light' : 'dark')
+          setDark(!dark)
+        }}>{dark ? <Sun size={20}/> : <Moon size={20}/>}</button>)
+  if (user && token) {
+    return <Studio user={user} token={token} dark={dark} themeButton={themeButton} onExit={exit}>
+      <Profile user={user} token={token} onChange={setUser} onExit={exit} />
+    </Studio>
+  }
   return (
     <main className={dark ? 'layout dark' : 'layout'}>
       <aside className="scene" aria-label="帧潮">
@@ -229,18 +239,13 @@ export default function App() {
         </div>
       </aside>
       <div className="content">
-        <button className="theme icon" title={themeLabel} aria-label={themeLabel} onClick={() => {
-          localStorage.setItem(THEME, dark ? 'light' : 'dark')
-          setDark(!dark)
-        }}>{dark ? <Sun size={20}/> : <Moon size={20}/>}</button>
+        {themeButton}
         {!token ? <AuthForm notice={notice} onLogin={(next, value) => {
           sessionStorage.setItem(SESSION, value)
           setToken(value)
           setUser(next)
           setNotice('')
-        }} /> : user ? (
-          <Profile user={user} token={token} onChange={setUser} onExit={exit} />
-        ) : (
+        }} /> : (
           <div className="panel" role="status">
             {notice ? <><p>{notice}</p><button className="primary" onClick={() => {
               setNotice('')

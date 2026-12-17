@@ -11,9 +11,9 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
-  method: 'POST' | 'GET' | 'PATCH',
+  method: 'POST' | 'GET' | 'PATCH' | 'DELETE',
   data?: object,
   token?: string,
   signal?: AbortSignal,

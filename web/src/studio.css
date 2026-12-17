@@ -1,0 +1,311 @@
+.layout.studio {
+  display: block;
+  background: var(--soft);
+}
+.studio-bar {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.workspace,
+.studio-bar > div {
+  width: min(1040px, 90%);
+  margin: auto;
+}
+.studio-bar > div,
+.account-open,
+.upload-copy li,
+.library-head,
+.entry,
+.entry-actions {
+  display: flex;
+  align-items: center;
+}
+.studio-bar > div {
+  height: 78px;
+  gap: 16px;
+}
+.studio-bar .brand {
+  font-size: 24px;
+  gap: 9px;
+}
+.studio-bar .brand img {
+  width: 35px;
+}
+.studio-tag {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.studio-bar .theme {
+  position: static;
+  margin-left: auto;
+  background: none;
+  color: var(--muted);
+  border-color: var(--line);
+}
+.account-open b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #ffebe1;
+  color: #c8441a;
+  border-radius: 50%;
+}
+.account-open span {
+  max-width: 140px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.workspace {
+  padding: 48px 0 96px;
+}
+.uploader {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  background: var(--paper);
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.upload-copy {
+  padding: 50px 35px;
+  color: white;
+  background:
+    linear-gradient(145deg, #111b23bb, #17201d50 55%, #07191fb3),
+    url('./tide.jpg') center 62% / cover;
+}
+.upload-copy p {
+  font-size: 14px;
+  line-height: 1.8;
+  margin-top: 10px;
+}
+.upload-copy ul {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 70px 0 0;
+  padding: 0;
+  font-size: 14px;
+}
+.upload-copy li {
+  gap: 10px;
+}
+.upload-copy svg {
+  width: 17px;
+  height: 17px;
+}
+.drop,
+.empty,
+.progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.drop {
+  border: 2px dashed var(--line);
+  border-radius: 18px;
+  margin: 28px;
+  min-height: 245px;
+  transition: background 0.2s;
+  min-width: 0;
+}
+.drop.dragging {
+  background: #ff632113;
+  border-color: var(--accent);
+}
+.cloud {
+  color: var(--action);
+  margin-bottom: 18px;
+}
+.drop strong {
+  font-weight: 550;
+  font-size: 18px;
+}
+.drop .primary {
+  max-width: 164px;
+  margin-top: 22px;
+  height: 46px;
+}
+.progress {
+  gap: 16px;
+  width: 80%;
+  font-size: 14px;
+  color: var(--muted);
+}
+.progress strong {
+  color: var(--ink);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent);
+}
+.library {
+  margin-top: 40px;
+}
+.library-head {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.studio h2 {
+  margin: 0;
+  font-size: 22px;
+}
+.empty,
+.entry {
+  border-radius: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.empty {
+  padding: 44px 0;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.entry {
+  padding: 20px 24px;
+  gap: 18px;
+  margin-bottom: 10px;
+}
+.badge {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+}
+.badge.ready {
+  background: #e0f6ec;
+  color: #09764e;
+}
+.badge.waiting {
+  background: #fff1d6;
+  color: #a15a00;
+}
+.badge.bad {
+  background: #ffe6e6;
+  color: #bc3628;
+}
+.info span {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.info .error {
+  margin-top: 4px;
+}
+.entry-actions {
+  margin-left: auto;
+  gap: 8px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.studio dialog {
+  background: var(--paper);
+  color: var(--ink);
+  border: 0;
+  border-radius: 22px;
+  padding: 0;
+  width: min(92vw, 510px);
+  max-height: 92svh;
+}
+.studio dialog:has(video) {
+  width: min(92vw, 830px);
+}
+.studio dialog::backdrop {
+  background: #06151ea8;
+}
+.dialog-content {
+  padding: 38px;
+}
+.dialog-content .account {
+  margin: auto;
+}
+.dismiss {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+}
+.studio video {
+  display: block;
+  width: 100%;
+  max-height: 67svh;
+  margin-top: 22px;
+  background: #000;
+  border-radius: 14px;
+}
+@media (max-width: 730px) {
+  .studio-bar > div {
+    height: 65px;
+    gap: 12px;
+  }
+  .studio-bar .brand {
+    font-size: 21px;
+  }
+  .studio-tag,
+  .account-open span {
+    display: none;
+  }
+  .workspace {
+    padding: 24px 0 50px;
+  }
+  .uploader {
+    grid-template-columns: 1fr;
+  }
+  .upload-copy {
+    padding: 24px;
+  }
+  .upload-copy h1 {
+    font-size: 27px;
+  }
+  .upload-copy ul {
+    margin-top: 22px;
+    font-size: 12px;
+    gap: 7px;
+  }
+  .drop {
+    margin: 14px;
+    min-height: 205px;
+  }
+  .library {
+    margin-top: 22px;
+  }
+  .entry {
+    gap: 9px;
+    padding: 14px 10px;
+  }
+  .badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .badge svg {
+    width: 18px;
+  }
+  .info span {
+    font-size: 12px;
+  }
+  .entry-actions {
+    gap: 0;
+    font-size: 13px;
+  }
+  .dialog-content {
+    padding: 28px 20px;
+  }
+  .entry-actions .icon {
+    width: 30px;
+  }
+}
