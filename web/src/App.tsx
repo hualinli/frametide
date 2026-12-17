@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, Moon, Pencil, Sun, UserRound, Copy } from 'lucide-react'
 import { api, ApiError, describe, INVALID_SESSION, type User } from './api'
 import Studio from './Studio'
+import Videos from './Videos'
 
 const SESSION = 'frametide.session'
 const REMEMBERED = 'frametide.username'
@@ -189,7 +190,13 @@ function Profile({ user, token, onChange, onExit }: {
 }
 
 export default function App() {
-  const [dark, setDark] = useState(() => localStorage.getItem(THEME) === 'dark')
+  const [route,setRoute]=useState(()=>location.hash.slice(1))
+ useEffect(()=>{
+ const change=()=>{setRoute(location.hash.slice(1));window.scrollTo(0,0)}
+ window.addEventListener('hashchange',change)
+ return ()=>window.removeEventListener('hashchange',change)
+ },[])
+ const [dark, setDark] = useState(() => localStorage.getItem(THEME) === 'dark')
   const [token, setToken] = useState(() => sessionStorage.getItem(SESSION) || '')
   const [user, setUser] = useState<User | null>(null)
   const [notice, setNotice] = useState('')
@@ -200,6 +207,7 @@ export default function App() {
     setToken('')
     setUser(null)
     setNotice(message)
+ location.hash='login'
   }
 
   useEffect(() => {
@@ -216,15 +224,19 @@ export default function App() {
   }, [token, user, retry])
 
   useEffect(() => {
-    document.title = (user ? '创作中心' : '账号登录与注册') + ' · 帧潮 FrameTide'
-  }, [user])
+    document.title = (route==='studio'?'创作中心':route==='mine'?'我的作品':route==='login'?'账号登录与注册':'短视频') + ' · 帧潮 FrameTide'
+  }, [route])
 
   const themeLabel = dark ? '切换到浅色模式' : '切换到深色模式'
   const themeButton = (<button className="theme icon" title={themeLabel} aria-label={themeLabel} onClick={() => {
           localStorage.setItem(THEME, dark ? 'light' : 'dark')
           setDark(!dark)
         }}>{dark ? <Sun size={20}/> : <Moon size={20}/>}</button>)
-  if (user && token) {
+  const needsLogin=route==='studio'||route==='mine'||route.startsWith('edit/')
+ if (route!=='login'&&route!=='studio'&&(!needsLogin||user)) {
+ return <Videos key={route+user?.id} token={token} user={user} dark={dark} route={route} theme={themeButton} onExit={exit}/>
+ }
+ if (user && token) {
     return <Studio user={user} token={token} dark={dark} themeButton={themeButton} onExit={exit}>
       <Profile user={user} token={token} onChange={setUser} onExit={exit} />
     </Studio>
@@ -244,6 +256,7 @@ export default function App() {
           sessionStorage.setItem(SESSION, value)
           setToken(value)
           setUser(next)
+ if(!needsLogin) location.hash='studio'
           setNotice('')
         }} /> : (
           <div className="panel" role="status">
@@ -253,7 +266,7 @@ export default function App() {
             }}>重试</button></> : <LoaderCircle className="spin" aria-label="正在恢复登录" />}
           </div>
         )}
-        <footer>© 2026 FrameTide</footer>
+        <footer><a className="link" href="#home">浏览公开视频</a></footer>
       </div>
     </main>
   )

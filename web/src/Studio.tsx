@@ -69,7 +69,7 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
   const [dragging, setDragging] = useState(false)
   const [active, setActive] = useState<File | null>(null)
   const [progress, setProgress] = useState(0)
-  const [preview, setPreview] = useState<{ asset: Asset; url: string } | null>(null)
+
   const [pending, setPending] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const current = useRef<AbortController | null>(null)
@@ -201,7 +201,7 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
     }
   }
 
-  async function action(a: Asset, op: 'cancel' | 'confirm' | 'preview') {
+  async function action(a: Asset, op: 'cancel' | 'confirm') {
     setPending(a.id)
     setError('')
     try {
@@ -209,7 +209,7 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
         await uploads.cancel(token, a.id)
         setItems((old) => old.filter((item) => item.id !== a.id))
       } else if (op === 'confirm') put(await uploads.confirm(token, a.id))
-      else setPreview({ asset: a, url: (await uploads.preview(token, a.id)).url })
+
     } catch (err) {
       if (err instanceof ApiError && err.code === 12002) await load()
       report(err)
@@ -227,7 +227,7 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
             <img src="/mark.svg" alt="" />
             FrameTide
           </div>
-          <span className="studio-tag">创作中心</span>
+          <a className="link" href="#home">首页</a><a className="link" href="#mine">我的作品</a>
           {themeButton}
           <button className="account-open" onClick={() => setProfile(true)} aria-label="我的账号">
             <b>{Array.from(user.username)[0]}</b>
@@ -365,10 +365,7 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
                 </div>
                 <div className="entry-actions">
                   {ready && (
-                    <button className="link" disabled={busy} onClick={() => action(a, 'preview')}>
-                      <Play size={16} />
-                      预览
-                    </button>
+                    <a className="link" href={'#edit/'+a.video_id}><Play size={16}/>编辑发布</a>
                   )}
                   {waiting && (
                     <button className="link" disabled={busy} onClick={() => action(a, 'confirm')}>
@@ -402,56 +399,6 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
           {children}
         </Dialog>
       )}
-      {preview && (
-        <Dialog label="草稿预览" close={() => setPreview(null)}>
-          <h2>草稿预览</h2>
-          <Player asset={preview.asset} initialURL={preview.url} token={token} onError={report} />
-        </Dialog>
-      )}
     </main>
-  )
-}
-
-function Player({
-  asset,
-  initialURL,
-  token,
-  onError,
-}: {
-  asset: Asset
-  initialURL: string
-  token: string
-  onError: (err: unknown) => void
-}) {
-  const [failed, setFailed] = useState(false)
-  const refresh = useRef(false)
-  return (
-    <>
-      <video
-        controls
-        playsInline
-        autoPlay
-        src={initialURL}
-        onError={async (e) => {
-          const el = e.currentTarget
-          if (refresh.current) {
-            setFailed(true)
-            return
-          }
-          refresh.current = true
-          const time = el.currentTime
-          try {
-            const { url } = await uploads.preview(token, asset.id)
-            if (!el.isConnected) return
-            el.src = url
-            el.currentTime = time
-          } catch (err) {
-            setFailed(true)
-            onError(err)
-          }
-        }}
-      />
-      {failed && <p className="error">无法继续播放，请关闭后重新预览。</p>}
-    </>
   )
 }

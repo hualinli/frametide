@@ -1,0 +1,427 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  ArrowLeft,
+  ArrowUpFromLine,
+  Clapperboard,
+  ImagePlus,
+  Play,
+  RefreshCw,
+  Trash2,
+} from 'lucide-react'
+import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
+import Player from './Player'
+import './videos.css'
+
+type Video = {
+  id: string
+  version: number
+  title: string
+  description: string
+  author: User
+  status: 'published' | 'draft'
+  visibility: 'public' | 'private'
+  moderation: 'normal' | 'removed'
+  cover_url: string
+  custom_cover: boolean
+  generated_cover: boolean
+  width: number
+  height: number
+  duration_ms: number
+  first_public_at?: string
+  updated_at: string
+}
+type Page = { items: Video[]; next_cursor: string }
+type Props = {
+  token: string
+  user: User | null
+  route: string
+  theme: ReactNode
+  dark: boolean
+  onExit: (message: string) => void
+}
+const state = (v: Video) =>
+  v.moderation === 'removed'
+    ? '已下架'
+    : v.status === 'draft'
+      ? '草稿'
+      : v.visibility === 'private'
+        ? '仅自己可见'
+        : '公开'
+function duration(ms: number) {
+  const seconds = Math.ceil(ms / 1000)
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+}
+
+export default function Videos({ token, user, route, theme, dark, onExit }: Props) {
+  const [page, id] = route.split('/')
+  const mine = page === 'mine'
+  const editing = page === 'edit'
+  const detail = editing || page === 'watch'
+  const author = page === 'author'
+  const [rows, setRows] = useState<Video[]>([])
+  const [cursor, setCursor] = useState('')
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const [more, setMore] = useState('')
+  const path = detail
+    ? '/videos/' + id
+    : mine
+      ? '/me/videos'
+      : author
+        ? '/users/' + id + '/videos'
+        : '/videos'
+  useEffect(() => {
+    const controller = new AbortController()
+    const signal = controller.signal
+    async function fetchPage() {
+      setBusy(true)
+      setError('')
+      try {
+        if ((author || detail) && !/^\d+$/.test(id || '')) throw new Error()
+        if (detail) {
+          const v = await request<Video>(path, 'GET', undefined, token, signal)
+          if (!signal.aborted) setRows([v])
+        } else {
+          const data = await request<Page>(
+            path + '?limit=16&cursor=' + encodeURIComponent(more),
+            'GET',
+            undefined,
+            mine ? token : undefined,
+            signal,
+          )
+          if (signal.aborted) return
+          setRows((old) =>
+            more ? [...old, ...data.items.filter((v) => !old.some((x) => x.id === v.id))] : data.items,
+          )
+          setCursor(data.next_cursor)
+        }
+      } catch (e) {
+        if (signal.aborted) return
+        if (e instanceof ApiError && e.code === INVALID_SESSION) onExit(e.message)
+        else setError(describe(e))
+      } finally {
+        if (!signal.aborted) setBusy(false)
+      }
+    }
+    void fetchPage()
+    return () => controller.abort()
+  }, [path, detail, more, refresh, token, mine, author, id])
+  const video = rows[0]
+  const back = editing ? '#mine' : '#home'
+  return (
+    <main className={'layout gallery' + (dark ? ' dark' : '')}>
+      <header className="studio-bar">
+        <div>
+          <a className="brand" href="#home">
+            <img src="/mark.svg" alt="" />
+            <span>FrameTide</span>
+          </a>
+          <a href="#home" aria-current={!mine && !detail && !author ? 'page' : undefined}>
+            发现
+          </a>
+          {user && (
+            <a href="#mine" aria-current={mine ? 'page' : undefined}>
+              我的作品
+            </a>
+          )}
+          {theme}
+          <a href={user ? '#studio' : '#login'} className="cta">
+            <ArrowUpFromLine size={17} />
+            {user ? '创作中心' : '登录'}
+          </a>
+        </div>
+      </header>
+      <section className="shelf">
+        {(detail || author) && (
+          <a className="return" href={back}>
+            <ArrowLeft size={17} />
+            {editing ? '我的作品' : '发现'}
+          </a>
+        )}
+        {error && (
+          <p role="alert" className="error">
+            {error} <button onClick={() => setRefresh(refresh + 1)}>重试</button>
+          </p>
+        )}
+        {detail && video && !error && (
+          <article className="viewer">
+            {video.moderation === 'normal' ? (
+              <Player id={video.id} token={token} poster={video.cover_url} />
+            ) : (
+              <p>作品已下架，无法播放。</p>
+            )}
+            {editing && video.author.id === user?.id ? (
+              <Editor initial={video} token={token} onExit={onExit} />
+            ) : (
+              <div className="story">
+                <h1>{video.title || '未命名草稿'}</h1>
+                <a href={'#author/' + video.author.id}>@{video.author.username}</a>
+                <p>{video.description}</p>
+                <small>
+                  {video.width} × {video.height} · {duration(video.duration_ms)}
+                </small>
+                {video.author.id === user?.id && (
+                  <a className="link" href={'#edit/' + video.id}>
+                    编辑作品
+                  </a>
+                )}
+              </div>
+            )}
+          </article>
+        )}
+        {!detail && (
+          <>
+            <div className="section-title">
+              <h1>
+                {mine
+                  ? '我的作品'
+                  : author
+                    ? video
+                      ? video.author.username + ' 的作品'
+                      : '作者作品'
+                    : '最新发布'}
+              </h1>
+              <button
+                aria-label="刷新"
+                onClick={() => {
+                  setMore('')
+                  setRefresh(refresh + 1)
+                }}
+                disabled={busy}
+              >
+                <RefreshCw size={19} className={busy ? 'spin' : ''} />
+              </button>
+            </div>
+            <div className="cards">
+              {rows.map((v) => (
+                <article key={v.id}>
+                  <a className="poster" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                    {v.cover_url ? (
+                      <img loading="lazy" src={v.cover_url} alt="" />
+                    ) : (
+                      <Clapperboard size={42} />
+                    )}
+                    {mine && <span>{state(v)}</span>}
+                    <small>
+                      <Play size={12} fill="currentColor" />
+                      {duration(v.duration_ms)}
+                    </small>
+                  </a>
+                  <a className="headline" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                    {v.title || '未命名草稿'}
+                  </a>
+                  <div>
+                    <a href={'#author/' + v.author.id}>@{v.author.username}</a>
+                    <time>
+                      {new Date(mine ? v.updated_at : v.first_public_at!).toLocaleDateString('zh-CN')}
+                    </time>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {cursor && !busy && !error && (
+              <button className="more" onClick={() => setMore(cursor)}>
+                加载更多
+              </button>
+            )}
+            {!video && !busy && !error && (
+              <div className="first-film">
+                <h2>{mine ? '还没有作品' : '还没有公开作品'}</h2>
+                {!author && (
+                  <a className="cta" href={user ? '#studio' : '#login'}>
+                    <ArrowUpFromLine size={18} />
+                    上传第一条视频
+                  </a>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {busy && <p role="status">正在加载…</p>}
+      </section>
+    </main>
+  )
+}
+
+function Editor({ initial, token, onExit }: { initial: Video; token: string; onExit: Props['onExit'] }) {
+  const [v, setVideo] = useState(initial)
+  const [title, setTitle] = useState(v.title)
+  const [description, setDescription] = useState(v.description)
+  const [visibility, setVisibility] = useState<'public' | 'private'>(v.visibility)
+  const [pending, setPending] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const path = '/videos/' + v.id
+  const draft = v.status === 'draft'
+  const dirty = title !== v.title || description !== v.description
+  useEffect(() => {
+    if (v.generated_cover || pending) return
+    const abort = new AbortController()
+    const timer = setInterval(async () => {
+      try {
+        const fresh = await request<Video>(path, 'GET', undefined, token, abort.signal)
+        if (
+          !abort.signal.aborted &&
+          fresh.generated_cover &&
+          fresh.version === v.version + 1 &&
+          fresh.title === v.title &&
+          fresh.description === v.description &&
+          fresh.status === v.status &&
+          fresh.visibility === v.visibility
+        )
+          setVideo(fresh)
+      } catch {
+        /* Manual writes always recheck authorization and the version. */
+      }
+    }, 4000)
+    return () => {
+      clearInterval(timer)
+      abort.abort()
+    }
+  }, [path, token, v, pending])
+  async function change(
+    action: 'save' | 'publish' | 'visibility' | 'delete' | 'cover' | 'restore',
+    file?: File,
+  ) {
+    if (pending) return
+    if (action === 'delete' && !confirm('永久删除这份作品和关联素材？删除后无法恢复。')) return
+    setPending(true)
+    setError('')
+    setMessage('')
+    try {
+      const version = v.version
+      const text = { version, title, description }
+      if (action === 'cover') {
+        if (!file || file.size > 5_000_000) {
+          setError('请使用 5 MB 以内的图片。')
+          return
+        }
+        await request(path + '/cover?version=' + version, 'PUT', file, token)
+      } else if (action === 'restore') await request(path + '/cover', 'DELETE', { version }, token)
+      else if (action === 'delete') {
+        await request(path, 'DELETE', { version }, token)
+        location.hash = 'mine'
+        return
+      } else if (action === 'publish')
+        await request(path + '/publish', 'POST', { ...text, visibility }, token)
+      else if (action === 'visibility')
+        await request(path + '/visibility', 'PATCH', { version, visibility }, token)
+      else await request(path, 'PATCH', text, token)
+      const updated = await request<Video>(path, 'GET', undefined, token)
+      setVideo(updated)
+      if (action === 'save' || action === 'publish') {
+        setTitle(updated.title)
+        setDescription(updated.description)
+      }
+      setMessage(
+        action === 'publish'
+          ? '发布成功'
+          : action === 'cover' || action === 'restore'
+            ? '封面已更新'
+            : action === 'visibility'
+              ? '可见性已更新'
+              : '已保存',
+      )
+    } catch (e) {
+      if (e instanceof ApiError && e.code === INVALID_SESSION) onExit(e.message)
+      else setError(describe(e))
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <fieldset disabled={pending} className="editor">
+      <h1>{draft ? '编辑草稿' : '管理作品'}</h1>
+      <div className="artwork">
+        {v.cover_url && <img src={v.cover_url} alt="当前封面" />}
+        <div>
+          <strong>
+            {v.custom_cover
+              ? '自定义封面'
+              : v.generated_cover
+                ? '自动封面'
+                : '等待自动截帧，可先上传封面'}
+          </strong>
+          <label className="pick">
+            <ImagePlus size={17} />
+            选择封面
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void change('cover', f)
+                e.target.value = ''
+              }}
+            />
+          </label>
+          {v.custom_cover && v.generated_cover && (
+            <button className="link" onClick={() => change('restore')}>
+              恢复默认
+            </button>
+          )}
+        </div>
+      </div>
+      <label>
+        标题 <small>{Array.from(title).length}/100</small>
+        <input
+          value={title}
+          placeholder="为你的作品起个名字"
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </label>
+      <label>
+        简介 <small>{Array.from(description).length}/2000</small>
+        <textarea value={description} rows={4} onChange={(e) => setDescription(e.target.value)} />
+      </label>
+      <label>
+        可见范围
+        <select
+          value={visibility}
+          disabled={v.moderation !== 'normal'}
+          onChange={(e) => setVisibility(e.target.value as typeof visibility)}
+        >
+          <option value="private">仅自己可见</option>
+          <option value="public">公开</option>
+        </select>
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error} <button onClick={() => location.reload()}>重新加载</button>
+        </p>
+      )}
+      {message && <p role="status">{message}</p>}
+      <div className="commands">
+        <button
+          className="remove"
+          title="永久删除"
+          aria-label="删除作品"
+          onClick={() => change('delete')}
+        >
+          <Trash2 size={18} />
+        </button>
+        <button disabled={!dirty} onClick={() => change('save')}>
+          {draft ? '保存草稿' : '保存资料'}
+        </button>
+        {draft ? (
+          <button
+            className="cta"
+            disabled={!title.trim() || !v.cover_url}
+            onClick={() => change('publish')}
+          >
+            {visibility === 'private' ? '私密发布' : '公开发布'}
+          </button>
+        ) : (
+          <button
+            className="cta"
+            disabled={visibility === v.visibility || v.moderation !== 'normal'}
+            onClick={() => change('visibility')}
+          >
+            更新可见性
+          </button>
+        )}
+      </div>
+    </fieldset>
+  )
+}

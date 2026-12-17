@@ -13,18 +13,18 @@ export class ApiError extends Error {
 
 export async function request<T>(
   path: string,
-  method: 'POST' | 'GET' | 'PATCH' | 'DELETE',
+  method: 'PUT' | 'POST' | 'GET' | 'PATCH' | 'DELETE',
   data?: object,
   token?: string,
   signal?: AbortSignal,
 ): Promise<T> {
   const headers = new Headers()
   if (token) headers.set('Authorization', 'Bearer ' + token)
-  if (data) headers.set('Content-Type', 'application/json')
+  if (data) headers.set('Content-Type', data instanceof Blob ? 'application/octet-stream':'application/json')
 
   const timeout = AbortSignal.timeout(10000)
   const res = await fetch('/api/v1' + path, {
-    method, headers, body: data ? JSON.stringify(data) : undefined,
+    method, headers, body: data instanceof Blob ? data : data ? JSON.stringify(data) : undefined,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
   const requestId = res.headers.get('X-Request-ID')
