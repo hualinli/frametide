@@ -37,7 +37,7 @@
 | 11005 | 401 | 用户名或密码错误，统一处理不存在的账号 |
 | 11006 | 401 | 会话无效或已过期，清除本标签页令牌并提示重新登录 |
 
-[媒体上传接口](uploads.md)使用 12xxx，后续预留 13xxx 给作品、14xxx 给互动、15xxx 给 Feed。新错误在 [apperr](../internal/apperr/error.go) 定义公开内容，在 [response](../internal/httpapi/response/response.go) 登记 HTTP 映射并补测试。包装错误的上下文仅供内部诊断，只有登记过的公开文案能进入响应。不得将请求体、原始密码、完整令牌、签名 URL、数据库错误或堆栈放进业务消息。
+[媒体上传接口](uploads.md)使用 12xxx，作品使用 13xxx，后续预留 14xxx 给互动、15xxx 给 Feed。新错误在 [apperr](../internal/apperr/error.go) 定义公开内容，在 [response](../internal/httpapi/response/response.go) 登记 HTTP 映射并补测试。包装错误的上下文仅供内部诊断，只有登记过的公开文案能进入响应。不得将请求体、原始密码、完整令牌、签名 URL、数据库错误或堆栈放进业务消息。
 
 ## 媒体进度的 SSE 方案
 
@@ -60,3 +60,27 @@ const res = await fetch(eventsURL, {
 - fetch 需要显式管理取消、重连和凭证失效。首版使用最长 8 秒的可重连事件流，小于服务端 10 秒写超时。前端单次订阅超时 15 秒。上线前还需验证会话过期与撤销、心跳、代理缓冲、慢客户端和断线恢复策略。
 
 本地 Chromium 传输实验中，原生 EventSource 忽略了额外的 headers 选项。fetch POST 成功携带随机 Bearer 凭证，浏览器先消费第一条事件，服务器收到确认后再发送第二条。该实验使用临时服务，不代表媒体业务已上线。
+
+## 作品与播放
+
+统一前缀 `/api/v1`。作品 ID 和用户 ID 在 JSON 中均为十进制字符串。所有写操作要求 Bearer 登录并校验作者，版本从最新详情获取。写成功返回 HTTP 200、data 为 null，随后刷新详情。JSON 中的 version 是正整数。草稿和私密作品对非作者返回 404。
+
+| 请求 | 参数与行为 |
+| --- | --- |
+| GET /videos | 最新公开作品，按 first_public_at、ID 倒序 |
+| GET /users/:id/videos | 指定作者的公开作品，同上 |
+| GET /me/videos | 需登录，包含本人的草稿与私密作品，按 updated_at、ID 倒序 |
+| GET /videos/:id | 可匿名，返回作者、标题、简介、状态、可见性、版本、封面 URL、尺寸、时长与时间 |
+| PATCH /videos/:id | version、title、description，保存完整文本 |
+| POST /videos/:id/publish | 保存文本并发布，额外提交 visibility，取 public 或 private |
+| PATCH /videos/:id/visibility | version、visibility，仅已发布作品 |
+| PUT /videos/:id/cover?version=3 | 直接提交图片二进制，请使用 application/octet-stream，无需 multipart |
+| DELETE /videos/:id/cover | JSON 含 version，恢复已生成的默认封面 |
+| DELETE /videos/:id | JSON 含 version，作者重复删除幂等成功 |
+| POST /videos/:id/playback | 可匿名，无请求体，返回 url、expires_at，续签调用相同接口 |
+
+列表接受 limit（默认 20，范围 1–50）及上一页 next_cursor，返回 items、has_more、next_cursor。游标仅用于相同列表的顺序遍历。列表查询批量读取素材，播放时单独检查权限。私密首发的 first_public_at 留空，首次公开后固定。
+
+申请配额耗尽返回 409 / 12005。参数或文本不合法返回 400 / 13001。作品状态或版本冲突返回 409 / 13002，重新获取详情后再操作。无有效封面返回 400 / 13003。请求体超出服务器硬限制可能在到达业务层前被拒绝。
+
+默认图由 Worker 单独领取，空闲时每 2 秒检查到期任务，领取后推迟 10 分钟以便异常后恢复。草稿可先编辑，自动图或自定义图绑定均会增加版本。自定义封面最多 5,000,000 字节、单边 8192、总计 1600 万像素，重编码后长边至多 1280。列表只返回封面地址。所有签名链接都应按临时访问凭证保管。
