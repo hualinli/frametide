@@ -24,48 +24,9 @@ func TestUsernameOwnership(t *testing.T) {
 	if os.Getenv("FT_TEST_USERS") != "1" {
 		t.Skip("set FT_TEST_USERS=1 to run with temporary PostgreSQL")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
-	defer cancel()
+	db := temporaryDB(t)
+	ctx := t.Context()
 	password := uuid.NewString()
-	run := exec.CommandContext(ctx, "docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD", "postgres:18.6")
-	run.Env = append(os.Environ(), "POSTGRES_PASSWORD="+password)
-	out, err := run.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	container := strings.TrimSpace(string(out))
-	defer func() {
-		if err := exec.Command("docker", "stop", "--timeout", "3", container).Run(); err != nil {
-			t.Error(err)
-		}
-	}()
-	addr, err := exec.CommandContext(ctx, "docker", "port", container, "5432/tcp").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dsn := "postgres://postgres:" + password + "@" + strings.TrimSpace(string(addr)) + "/postgres?sslmode=disable"
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{DisableAutomaticPing: true, Logger: logger.Default.LogMode(logger.Silent)})
-	if err != nil {
-		t.Fatal("cannot open test database")
-	}
-	pool, err := db.DB()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	for pool.PingContext(ctx) != nil {
-		if ctx.Err() != nil {
-			t.Fatal("test server did not start")
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	ddl, err := os.ReadFile("../db/migrations/000001_users.up.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Exec(string(ddl)).Error; err != nil {
-		t.Fatal(err)
-	}
 	ids, err := snowflake.New(0)
 	if err != nil {
 		t.Fatal(err)
@@ -128,4 +89,51 @@ func TestUsernameOwnership(t *testing.T) {
 			race(func(i int) error { _, err := svc.Rename(ctx, []int64{a.ID, b.ID}[i], names[i]+"_new"); return err })
 		})
 	}
+}
+
+func temporaryDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	t.Cleanup(cancel)
+	password := uuid.NewString()
+	run := exec.CommandContext(ctx, "docker", "run", "--rm", "-d", "-p", "127.0.0.1::5432", "-e", "POSTGRES_PASSWORD", "postgres:18.6")
+	run.Env = append(os.Environ(), "POSTGRES_PASSWORD="+password)
+	out, err := run.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	container := strings.TrimSpace(string(out))
+	t.Cleanup(func() {
+		if err := exec.Command("docker", "stop", "--timeout", "3", container).Run(); err != nil {
+			t.Error(err)
+		}
+	})
+	addr, err := exec.CommandContext(ctx, "docker", "port", container, "5432/tcp").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dsn := "postgres://postgres:" + password + "@" + strings.TrimSpace(string(addr)) + "/postgres?sslmode=disable"
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{DisableAutomaticPing: true, Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal("cannot open test database")
+	}
+	pool, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pool.Close() })
+	for pool.PingContext(ctx) != nil {
+		if ctx.Err() != nil {
+			t.Fatal("test server did not start")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	ddl, err := os.ReadFile("../db/migrations/000001_users.up.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec(string(ddl)).Error; err != nil {
+		t.Fatal(err)
+	}
+	return db
 }
