@@ -1,0 +1,96 @@
+// Package probe examines untrusted files in an offline, resource-limited container.
+package probe
+
+import (
+	"bufio"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"math"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"frametide/internal/media"
+)
+
+//go:embed image.txt
+var image string
+
+type FFprobe struct{}
+
+func (FFprobe) Inspect(ctx context.Context, body io.Reader, asset media.Asset) (media.Metadata, error) {
+	// A zero metadata result is a definitive format failure. I/O failures are retried.
+	in := bufio.NewReader(io.LimitReader(body, media.MaxBytes+1))
+	header, err := in.Peek(12)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return media.Metadata{}, err
+	}
+	if len(header) < 12 || string(header[4:8]) != "ftyp" {
+		return media.Metadata{}, nil
+	}
+	// The MOV demuxer also accepts QuickTime, 3GP and other non-MP4 inputs.
+	switch string(header[8:12]) {
+	case "isom", "iso2", "iso3", "iso4", "iso5", "iso6", "iso7", "iso8", "iso9", "mp41", "mp42", "avc1", "dash", "M4V ":
+	default:
+		return media.Metadata{}, nil
+	}
+	// File input supports MP4s whose moov box follows the video data. No host mounts.
+	cmd := exec.CommandContext(ctx, "docker", "run", "--rm", "-i", "--pull=never", "--network", "none", "--read-only",
+		"--cap-drop=ALL", "--security-opt=no-new-privileges", "--user", "65534:65534", "--pids-limit", "64", "--cpus", "1", "--memory", "768m",
+		"--tmpfs", "/work:size=512m,mode=0700,uid=65534,gid=65534", "--entrypoint", "sh", strings.TrimSpace(image), "-ec",
+		`timeout 75 cat >/work/input.mp4
+    timeout 20 ffprobe -v error -protocol_whitelist file -f mov -show_entries format=duration,size:stream=codec_type,codec_name,width,height -of json /work/input.mp4 || exit 20`)
+	cmd.WaitDelay = 3 * time.Second
+	cmd.Stdin = in
+	result, err := cmd.Output()
+	if err != nil {
+		var status *exec.ExitError
+		if errors.As(err, &status) && status.ExitCode() == 20 {
+			return media.Metadata{}, nil
+		}
+		return media.Metadata{}, err
+	}
+	return parse(result, asset)
+}
+
+func parse(raw []byte, a media.Asset) (media.Metadata, error) {
+	var p struct {
+		Format  struct{ Duration, Size string }
+		Streams []struct {
+			Type          string `json:"codec_type"`
+			Codec         string `json:"codec_name"`
+			Width, Height int
+		}
+	}
+	if err := json.Unmarshal(raw, &p); err != nil {
+		return media.Metadata{}, err
+	}
+	size, err := strconv.ParseInt(p.Format.Size, 10, 64)
+	if err != nil || size != a.Bytes {
+		return media.Metadata{}, nil
+	}
+	d, err := strconv.ParseFloat(p.Format.Duration, 64)
+	if err != nil || math.IsNaN(d) || d <= 0 || d > 600 {
+		return media.Metadata{}, nil
+	}
+	m := media.Metadata{Bytes: size, ETag: a.ETag, ContentType: "video/mp4", DurationMS: int(math.Ceil(d * 1000))}
+	for _, v := range p.Streams {
+		switch v.Type {
+		case "video":
+			if m.VideoCodec != "" || v.Codec != "h264" {
+				return media.Metadata{}, nil
+			}
+			m.VideoCodec, m.Width, m.Height = v.Codec, v.Width, v.Height
+		case "audio":
+			if v.Codec != "aac" {
+				return media.Metadata{}, nil
+			}
+			m.AudioCodec = v.Codec
+		}
+	}
+	return m, nil
+}
