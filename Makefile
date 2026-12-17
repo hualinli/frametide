@@ -1,7 +1,7 @@
-.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke
+.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke media-up worker
 
-dev: migrate
-	@$(MAKE) run
+dev: migrate media-up
+	@./scripts/dev.sh
 
 init: .env
 
@@ -46,3 +46,14 @@ test-redis: up
 
 smoke:
 	./scripts/smoke-auth.sh
+
+media-up: kafka
+	docker compose up -d --wait rustfs
+	@image=$$(cat internal/platform/probe/image.txt); \
+		docker image inspect "$$image" >/dev/null 2>&1 || docker pull "$$image"
+	docker compose --profile kafka exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+		--bootstrap-server kafka:29092 --create --if-not-exists --topic frametide.media.jobs \
+		--partitions 3 --replication-factor 1
+
+worker: init
+	@set -a; . ./.env; set +a; exec go run ./cmd/media-worker

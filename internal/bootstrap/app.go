@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -18,8 +19,14 @@ import (
 
 	"frametide/internal/auth"
 	"frametide/internal/httpapi"
+	"frametide/internal/httpapi/middleware"
+	"frametide/internal/platform/mediajobs"
 	"frametide/internal/platform/monitor"
+	"frametide/internal/platform/objectstore"
+	"frametide/internal/platform/probe"
 	"frametide/internal/platform/snowflake"
+	"frametide/internal/upload"
+	uploadpg "frametide/internal/upload/postgres"
 	"frametide/internal/user"
 	userpg "frametide/internal/user/postgres"
 )
@@ -32,7 +39,11 @@ func env(key, fallback string) string {
 }
 
 // Run assembles the HTTP process. Only local Compose uses the shared development secret.
-func Run() error {
+func Run() error { return run(context.Background(), false) }
+
+func RunMediaWorker(ctx context.Context) error { return run(ctx, true) }
+
+func run(lifetime context.Context, worker bool) error {
 	addr := env("FT_ADDR", "127.0.0.1:8080")
 	node, err := strconv.ParseInt(env("FT_NODE_ID", "0"), 10, 64)
 	if err != nil {
@@ -92,6 +103,26 @@ func Run() error {
 		return errors.New("cannot reach Redis")
 	}
 
+	if _, err := pool.ExecContext(ctx, "SELECT id FROM media_assets LIMIT 0"); err != nil {
+		return errors.New("media tables unavailable; run make migrate")
+	}
+	setup, finish := context.WithTimeout(lifetime, 10*time.Second)
+	objects, err := objectstore.New(setup, env("FT_S3_ENDPOINT", "http://127.0.0.1:9000"), env("FT_S3_BUCKET", "frametide"), env("FT_S3_ACCESS_KEY", "frametide-local"), env("FT_S3_SECRET_KEY", os.Getenv("FT_DEV_PASSWORD")))
+	finish()
+	if err != nil {
+		return err
+	}
+	jobs, err := mediajobs.New(strings.Split(env("FT_KAFKA_BROKERS", "127.0.0.1:9092"), ","), rdb, worker)
+	if err != nil {
+		return err
+	}
+	defer jobs.Close()
+	uploads := upload.New(uploadpg.New(db), objects, jobs, ids)
+	if worker {
+		slog.Info("starting media worker")
+		jobs.Run(lifetime, uploads, probe.FFprobe{})
+		return nil
+	}
 	users, err := user.NewService(userpg.NewRepository(db), ids)
 	if err != nil {
 		return err
@@ -104,6 +135,7 @@ func Run() error {
 	}
 	defer stop()
 	api := httpapi.New(addr, users, sessions, metrics)
+	httpapi.RegisterUploads(api, uploads, jobs, middleware.RequireSession(sessions, metrics))
 	slog.Info("starting FrameTide", "addr", addr, "node", node)
 	api.Spin()
 	return nil
