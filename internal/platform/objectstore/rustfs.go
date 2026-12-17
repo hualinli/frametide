@@ -1,6 +1,7 @@
 package objectstore
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -96,10 +97,22 @@ func (s *RustFS) Delete(ctx context.Context, a media.Asset) error {
 }
 
 func (s *RustFS) GetURL(ctx context.Context, a media.Asset) (string, error) {
+	ttl, mime := time.Minute, "video/mp4"
+	if a.Kind != media.Source {
+		ttl, mime = 5*time.Minute, "image/jpeg"
+	}
 	req, err := s.signer.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: &a.Bucket, Key: &a.ObjectKey,
-		ResponseContentType: aws.String("video/mp4"), ResponseCacheControl: aws.String("private, no-store")}, func(o *s3.PresignOptions) { o.Expires = time.Minute })
+		ResponseContentType: aws.String(mime), ResponseCacheControl: aws.String("private, no-store")}, func(o *s3.PresignOptions) { o.Expires = ttl })
 	if err != nil {
 		return "", apperr.Unavailable
 	}
 	return req.URL, nil
+}
+
+func (s *RustFS) WriteCover(ctx context.Context, a media.Asset, data []byte) (string, error) {
+	out, err := s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: &a.Bucket, Key: &a.ObjectKey, Body: bytes.NewReader(data), ContentType: aws.String("image/jpeg"), IfNoneMatch: aws.String("*")})
+	if err != nil {
+		return "", apperr.Unavailable
+	}
+	return aws.ToString(out.ETag), nil
 }

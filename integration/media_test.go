@@ -1,8 +1,13 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"frametide/internal/video"
+	videopg "frametide/internal/video/postgres"
+	"image"
+	"image/png"
 	"io"
 	"os"
 	"strings"
@@ -25,6 +30,9 @@ type testStorage struct {
 	inspect func()
 }
 
+func (f *testStorage) WriteCover(context.Context, media.Asset, []byte) (string, error) {
+	return "jpeg", nil
+}
 func (f *testStorage) Bucket() string                                      { return "fixture" }
 func (f *testStorage) PutURL(context.Context, media.Asset) (string, error) { return "fixture", nil }
 func (f *testStorage) Head(context.Context, media.Asset) (int64, string, error) {
@@ -68,6 +76,9 @@ func TestUploadLifecycle(t *testing.T) {
 	migration, err := os.ReadFile("../db/migrations/000003_video.up.sql")
 	must(err)
 	must(db.Exec(string(migration)).Error)
+	covers, err := os.ReadFile("../db/migrations/000004_covers.up.sql")
+	must(err)
+	must(db.Exec(string(covers)).Error)
 	must(db.Exec("INSERT INTO users(id,username,password_hash,created_at) VALUES (1,'demo','unused',?)", time.Now()).Error)
 	ctx := t.Context()
 	ids, err := snowflake.New(2)
@@ -130,6 +141,25 @@ func TestUploadLifecycle(t *testing.T) {
 		t.Fatal("draft access incorrect")
 	}
 
+	videos := video.NewService(videopg.New(db), f, ids, f)
+	if err := videos.Publish(ctx, 1, v.ID, 1, "title", "", video.Public); !errors.Is(err, apperr.CoverInvalid) {
+		t.Fatalf("missing cover: %v", err)
+	}
+	var buf bytes.Buffer
+	must(png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 100, 100))))
+	must(videos.Cover(ctx, 1, v.ID, 1, buf.Bytes()))
+	must(videos.Publish(ctx, 1, v.ID, 2, "title", "", video.Private))
+	if err := videos.Edit(ctx, 1, v.ID, 2, "stale", ""); !errors.Is(err, apperr.VideoConflict) {
+		t.Fatalf("stale edit: %v", err)
+	}
+	must(videos.Visibility(ctx, 1, v.ID, 3, video.Public))
+	must(videos.Delete(ctx, 1, v.ID, 4))
+	must(videos.Delete(ctx, 1, v.ID, 4))
+	a, err = store.Get(ctx, a.ID)
+	must(err)
+	if a.State != media.Recycling {
+		t.Fatal("detached asset not scheduled")
+	}
 	// Simulate unavailable draft persistence after the update to ready.
 	failed := create()
 	must(db.Exec("ALTER TABLE videos RENAME TO unavailable_videos").Error)

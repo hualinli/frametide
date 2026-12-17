@@ -77,8 +77,8 @@ type Asset struct {
 func NewUpload(u Upload, now time.Time) (Asset, error) {
 	if u.ID <= 0 || u.OwnerID <= 0 || u.TargetVideoID <= 0 || u.RequestID == uuid.Nil || u.Bucket == "" ||
 		u.ObjectKey == "" || len(u.ObjectKey) > 1024 || u.DeclaredBytes <= 0 || u.DeclaredBytes > MaxBytes ||
-		u.ExpectedVideoVersion < 0 || (u.Kind != Source && u.Kind != Cover) ||
-		(u.Kind == Cover && u.ExpectedVideoVersion == 0) {
+		u.ExpectedVideoVersion < 0 || (u.Kind != Source && u.Kind != Cover && u.Kind != Generated) ||
+		(u.Kind != Source && u.ExpectedVideoVersion == 0) {
 		return Asset{}, ErrAsset
 	}
 	return Asset{Upload: u, State: Pending, Revision: 1, StateVersion: 1, CreatedAt: now, UpdatedAt: now,
@@ -234,5 +234,20 @@ func (a *Asset) FinishReclaim(token uuid.UUID, now time.Time) error {
 	}
 	a.DeletedAt = now
 	a.move(Deleted, now, time.Time{})
+	return nil
+}
+
+// CompleteCover finalizes an internal, server-encoded JPEG; clients never receive a PUT grant.
+func (a *Asset) CompleteCover(etag string, w, h int, now time.Time) error {
+	if a.State != Pending || !now.Before(a.ConfirmDeadline) || (a.Kind != Cover && a.Kind != Generated) {
+		return ErrState
+	}
+	m := Metadata{Bytes: a.DeclaredBytes, ETag: etag, ContentType: "image/jpeg", Width: w, Height: h}
+	if !m.valid(a.Kind) {
+		return ErrAsset
+	}
+	a.Metadata = m
+	a.VerifiedAt = now
+	a.move(Ready, now, time.Time{})
 	return nil
 }

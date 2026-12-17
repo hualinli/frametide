@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os/exec"
@@ -97,4 +98,14 @@ func parse(raw []byte, a media.Asset) (media.Metadata, error) {
 		}
 	}
 	return m, nil
+}
+
+// Frame uses a seekable input for files with a trailing moov box.
+func (FFprobe) Frame(ctx context.Context, body io.Reader, durationMS int) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "docker", "run", "--rm", "-i", "--pull=never", "--network", "none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user", "65534:65534", "--pids-limit", "64", "--cpus", "1", "--memory", "768m", "--tmpfs", "/work:size=512m,mode=0700,uid=65534,gid=65534", "--entrypoint", "sh", strings.TrimSpace(image), "-ec",
+		`timeout 75 cat >/work/in.mp4
+ timeout 20 ffmpeg -v error -protocol_whitelist file -ss "$1" -f mov -i /work/in.mp4 -map 0:v:0 -frames:v 1 -vf "scale=960:960:force_original_aspect_ratio=decrease" -threads 1 -c:v mjpeg -q:v 3 -f image2pipe pipe:1`, "frame", fmt.Sprintf("%.3f", float64(durationMS)/10000))
+	cmd.Stdin = io.LimitReader(body, media.MaxBytes+1)
+	cmd.WaitDelay = 3 * time.Second
+	return cmd.Output()
 }

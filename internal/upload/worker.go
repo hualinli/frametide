@@ -34,7 +34,7 @@ func (s *Service) Process(ctx context.Context, task Task, probe Inspector) error
 		}
 		now := time.Now().UTC()
 		a = current
-		if a.Kind != media.Source || a.Bucket != s.objects.Bucket() {
+		if (a.Kind != media.Source && task.State != media.Recycling) || a.Bucket != s.objects.Bucket() {
 			return media.ErrState
 		}
 		if err := a.Claim(task.State, task.Generation, token, now, now.Add(2*time.Minute)); err != nil {

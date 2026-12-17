@@ -133,7 +133,7 @@ func (t tx) Bound(ctx context.Context, id int64) (bool, error) {
 func (t tx) Insert(ctx context.Context, a media.Asset) error {
 	return dbError(t.db.WithContext(ctx).Table("media_assets").Create(map[string]any{
 		"id": a.ID, "owner_id": a.OwnerID, "target_video_id": a.TargetVideoID, "upload_request_id": a.RequestID, "kind": a.Kind, "bucket": a.Bucket, "object_key": a.ObjectKey,
-		"declared_bytes": a.DeclaredBytes, "state": a.State, "revision": a.Revision, "state_version": a.StateVersion, "created_at": a.CreatedAt, "updated_at": a.UpdatedAt,
+		"expected_video_version": nullable(a.ExpectedVideoVersion), "declared_bytes": a.DeclaredBytes, "state": a.State, "revision": a.Revision, "state_version": a.StateVersion, "created_at": a.CreatedAt, "updated_at": a.UpdatedAt,
 		"put_expires_at": a.PutExpiresAt, "confirm_deadline": a.ConfirmDeadline, "next_check_at": a.NextCheckAt, "attempts": a.Attempts,
 	}).Error)
 }
@@ -157,7 +157,7 @@ func (t tx) Save(ctx context.Context, a media.Asset, old int64) error {
 
 func (t tx) CreateDraft(ctx context.Context, v video.Video) error {
 	return dbError(t.db.WithContext(ctx).Table("videos").Create(map[string]any{
-		"id": v.ID, "author_id": v.AuthorID, "source_media_id": v.SourceID, "title": v.Title, "description": v.Description, "status": v.Status, "visibility": v.Visibility,
+		"id": v.ID, "author_id": v.AuthorID, "cover_due_at": v.CreatedAt, "source_media_id": v.SourceID, "title": v.Title, "description": v.Description, "status": v.Status, "visibility": v.Visibility,
 		"moderation": v.Moderation, "version": v.Version, "created_at": v.CreatedAt, "updated_at": v.UpdatedAt,
 	}).Error)
 }
@@ -178,4 +178,10 @@ func (t tx) Usage(ctx context.Context, id int64) (int64, int64, error) {
  (SELECT count(*) FROM media_assets WHERE owner_id=? AND kind='source' AND state IN ('pending','verifying')) AS active,
  (SELECT count(*) FROM videos WHERE author_id=? AND status='draft') AS drafts`, id, id).Scan(&r).Error
 	return r.Active, r.Drafts, dbError(err)
+}
+
+// Bind the asset repository to an existing transaction owned by the video adapter.
+func Bind(db *gorm.DB) upload.Tx { return tx{db} }
+func Assets(db *gorm.DB, ids []int64) ([]media.Asset, error) {
+	return readMany(db.Where("id IN ?", ids), len(ids))
 }

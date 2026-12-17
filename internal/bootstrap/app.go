@@ -29,6 +29,8 @@ import (
 	uploadpg "frametide/internal/upload/postgres"
 	"frametide/internal/user"
 	userpg "frametide/internal/user/postgres"
+	"frametide/internal/video"
+	videopg "frametide/internal/video/postgres"
 )
 
 func env(key, fallback string) string {
@@ -48,6 +50,12 @@ func run(lifetime context.Context, worker bool) error {
 	node, err := strconv.ParseInt(env("FT_NODE_ID", "0"), 10, 64)
 	if err != nil {
 		return errors.New("invalid FT_NODE_ID")
+	}
+	if worker {
+		node, err = strconv.ParseInt(env("FT_WORKER_NODE_ID", "1"), 10, 64)
+		if err != nil || env("FT_NODE_ID", "0") == strconv.FormatInt(node, 10) {
+			return errors.New("worker needs a distinct snowflake node")
+		}
 	}
 	ids, err := snowflake.New(node)
 	if err != nil {
@@ -103,7 +111,7 @@ func run(lifetime context.Context, worker bool) error {
 		return errors.New("cannot reach Redis")
 	}
 
-	if _, err := pool.ExecContext(ctx, "SELECT id FROM media_assets LIMIT 0"); err != nil {
+	if _, err := pool.ExecContext(ctx, "SELECT cover_due_at FROM videos LIMIT 0"); err != nil {
 		return errors.New("media tables unavailable; run make migrate")
 	}
 	setup, finish := context.WithTimeout(lifetime, 10*time.Second)
@@ -118,7 +126,11 @@ func run(lifetime context.Context, worker bool) error {
 	}
 	defer jobs.Close()
 	uploads := upload.New(uploadpg.New(db), objects, jobs, ids)
+	videos := video.NewService(videopg.New(db), objects, ids, jobs)
 	if worker {
+		done := make(chan struct{})
+		go func() { defer close(done); videos.RunCovers(lifetime, probe.FFprobe{}) }()
+		defer func() { <-done }()
 		slog.Info("starting media worker")
 		jobs.Run(lifetime, uploads, probe.FFprobe{})
 		return nil

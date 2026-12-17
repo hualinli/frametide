@@ -82,6 +82,11 @@ func (v *Video) Replace(author int64, k media.Kind, a media.Asset, now time.Time
 			return 0, ErrConflict
 		}
 		old, v.SourceID = v.SourceID, a.ID
+	case media.Generated:
+		if v.GeneratedID != 0 {
+			return 0, ErrConflict
+		}
+		v.GeneratedID = a.ID
 	case media.Cover:
 		old, v.CoverID = v.CoverID, a.ID
 	default:
@@ -176,11 +181,18 @@ func (v *Video) Edit(owner, version int64, title, description string, now time.T
 	if err := v.canEdit(owner, version); err != nil {
 		return err
 	}
+	if err := v.setText(title, description, v.Status == Published); err != nil {
+		return err
+	}
+	v.touch(now)
+	return nil
+}
+func (v *Video) setText(title, description string, required bool) error {
 	title = strings.TrimSpace(title)
-	if (title == "" && v.Status == Published) || utf8.RuneCountInString(title) > 100 || utf8.RuneCountInString(description) > 2000 || strings.ContainsRune(title+description, 0) {
+	if (title == "" && required) || utf8.RuneCountInString(title) > 100 || utf8.RuneCountInString(description) > 2000 || strings.ContainsRune(title+description, 0) {
 		return ErrBinding
 	}
 	v.Title, v.Description = title, description
-	v.touch(now)
+
 	return nil
 }
