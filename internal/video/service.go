@@ -15,6 +15,7 @@ import (
 type Tx interface {
 	LockVideo(context.Context, int64) (Video, error)
 	SaveVideo(context.Context, Video, int64) error
+	AdjustStats(context.Context, int64, int64, int64, bool) error
 	ClaimCover(context.Context, time.Time, time.Time) (Video, error)
 	Lock(context.Context, int64) (media.Asset, error)
 	Insert(context.Context, media.Asset) error
@@ -88,6 +89,7 @@ func (s *Service) mutate(ctx context.Context, owner, id, version int64, deleting
 			return err
 		}
 		now := time.Now().UTC()
+		before := v.PublicContribution()
 		detached, err := apply(tx, &v, now)
 		if err != nil {
 			return err
@@ -96,6 +98,9 @@ func (s *Service) mutate(ctx context.Context, owner, id, version int64, deleting
 			return nil
 		}
 		if err = tx.SaveVideo(ctx, v, version); err != nil {
+			return err
+		}
+		if err = tx.AdjustStats(ctx, v.AuthorID, v.ID, v.PublicContribution()-before, v.Status == Deleted); err != nil {
 			return err
 		}
 		for _, aid := range detached {

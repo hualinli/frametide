@@ -15,9 +15,10 @@ type User struct {
 	FollowedAt                        time.Time
 }
 type Stats struct {
-	Following int64 `json:"following_count"`
-	Followers int64 `json:"follower_count"`
-	Videos    int64 `json:"video_count"`
+	ReceivedLikes int64 `json:"received_like_count"`
+	Following     int64 `json:"following_count"`
+	Followers     int64 `json:"follower_count"`
+	Videos        int64 `json:"video_count"`
 }
 type UserStatsReader interface {
 	Get(context.Context, int64) (Stats, error)

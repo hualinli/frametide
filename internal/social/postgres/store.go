@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"frametide/internal/apperr"
+	counts "frametide/internal/counter/postgres"
 	"frametide/internal/social"
 )
 
@@ -52,10 +53,16 @@ func (t tx) Count(ctx context.Context, a int64) (int64, error) {
 	return n, failure(err)
 }
 func (t tx) Insert(ctx context.Context, a, b int64, at time.Time) error {
-	return failure(t.db.WithContext(ctx).Exec("INSERT INTO follows(follower_id,followee_id,created_at) VALUES(?,?,?)", a, b, at).Error)
+	if err := t.db.WithContext(ctx).Exec("INSERT INTO follows(follower_id,followee_id,created_at) VALUES(?,?,?)", a, b, at).Error; err != nil {
+		return failure(err)
+	}
+	return failure(counts.Follow(t.db.WithContext(ctx), b, a, true))
 }
 func (t tx) Remove(ctx context.Context, a, b int64) error {
-	return failure(t.db.WithContext(ctx).Exec("DELETE FROM follows WHERE follower_id=? AND followee_id=?", a, b).Error)
+	if err := t.db.WithContext(ctx).Exec("DELETE FROM follows WHERE follower_id=? AND followee_id=?", a, b).Error; err != nil {
+		return failure(err)
+	}
+	return failure(counts.Follow(t.db.WithContext(ctx), b, a, false))
 }
 
 func direction(incoming bool) (string, string) {
@@ -114,10 +121,10 @@ func (s *Store) BatchGet(ctx context.Context, ids []int64) (map[int64]social.Sta
 		social.Stats `gorm:"embedded"`
 	}
 	err := s.db.WithContext(ctx).Raw(`SELECT u.id,
- (SELECT count(*) FROM follows WHERE follower_id=u.id) AS following,
- (SELECT count(*) FROM follows WHERE followee_id=u.id) AS followers,
- (SELECT count(*) FROM videos WHERE author_id=u.id AND status='published' AND visibility='public' AND moderation='normal') AS videos
- FROM users u WHERE u.id IN ?`, ids).Scan(&rows).Error
+ COALESCE(c.following,0) AS following,
+ COALESCE((SELECT sum(n) FROM follower_counts WHERE target=u.id),0) AS followers,
+ COALESCE(c.public_videos,0) AS videos, COALESCE(c.received_likes,0) AS received_likes
+ FROM users u LEFT JOIN user_counts c ON u.id=c.user_id WHERE u.id IN ?`, ids).Scan(&rows).Error
 	if err != nil {
 		return nil, failure(err)
 	}

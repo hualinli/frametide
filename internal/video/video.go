@@ -196,3 +196,10 @@ func (v *Video) setText(title, description string, required bool) error {
 
 	return nil
 }
+
+func (v Video) PublicContribution() int64 {
+	if v.Status == Published && v.Visibility == Public && v.Moderation == Normal {
+		return 1
+	}
+	return 0
+}

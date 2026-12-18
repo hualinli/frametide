@@ -34,7 +34,15 @@ func TestFollows(t *testing.T) {
 	for i := 1; i <= 10; i++ {
 		must(db.Exec("INSERT INTO users(id,username,password_hash,created_at) VALUES(?,?,?,?)", i, string(rune(96+i)), "test", time.Now()).Error)
 	}
+	must(db.Exec("INSERT INTO follows VALUES(9,10,?)", time.Now()).Error)
+	migrate("000006_interactions.up")
 	store := postgres.New(db)
+	before, err := store.Get(ctx, 10)
+	must(err)
+	if before.Followers != 1 {
+		t.Fatal("backfill", before)
+	}
+	must((&social.Service{Store: store, Limit: 2}).Set(ctx, 9, 10, false))
 	svc := social.Service{Store: store, Stats: store, Limit: 2}
 	if !errors.Is(svc.Set(ctx, 1, 1, true), apperr.InvalidFollow) || !errors.Is(svc.Set(ctx, 1, 11, true), apperr.NotFound) {
 		t.Fatal("invalid target")

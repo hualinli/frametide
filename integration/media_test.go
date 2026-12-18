@@ -79,6 +79,13 @@ func TestUploadLifecycle(t *testing.T) {
 	covers, err := os.ReadFile("../db/migrations/000004_covers.up.sql")
 	must(err)
 	must(db.Exec(string(covers)).Error)
+	migrate := func(file string) {
+		data, e := os.ReadFile("../db/migrations/" + file + ".sql")
+		must(e)
+		must(db.Exec(string(data)).Error)
+	}
+	migrate("000005_social.up")
+	migrate("000006_interactions.up")
 	must(db.Exec("INSERT INTO users(id,username,password_hash,created_at) VALUES (1,'demo','unused',?)", time.Now()).Error)
 	ctx := t.Context()
 	ids, err := snowflake.New(2)
@@ -187,6 +194,8 @@ func TestUploadLifecycle(t *testing.T) {
 	if accepted != 4 {
 		t.Fatalf("one verifying plus %d new reservations", accepted)
 	}
+	migrate("000006_interactions.down")
+	migrate("000005_social.down")
 	down, err := os.ReadFile("../db/migrations/000002_media.down.sql")
 	must(err)
 	must(db.Exec(string(down)).Error)

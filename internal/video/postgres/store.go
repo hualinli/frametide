@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"frametide/internal/apperr"
+	counts "frametide/internal/counter/postgres"
 	"frametide/internal/upload"
 	assetpg "frametide/internal/upload/postgres"
 	"frametide/internal/video"
@@ -84,4 +85,16 @@ func (t tx) SaveVideo(ctx context.Context, v video.Video, expected int64) error 
 		return apperr.VideoConflict
 	}
 	return nil
+}
+
+// The caller holds the video row lock, shared with the like projection.
+func (t tx) AdjustStats(ctx context.Context, author, id, visibleDelta int64, deleting bool) error {
+	var n int64
+	db := t.db.WithContext(ctx)
+	if deleting {
+		if err := db.Raw("SELECT n FROM video_like_counts WHERE video_id=?", id).Scan(&n).Error; err != nil {
+			return err
+		}
+	}
+	return counts.User(db, author, 0, visibleDelta, -n)
 }
