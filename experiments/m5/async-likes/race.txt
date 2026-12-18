@@ -1,0 +1,17 @@
+=== RUN   TestProjection
+    consistency_test.go:229: PASS rollback, commit/claim/replay, pending cancellation, delayed publish
+    consistency_test.go:246: PASS eviction, stale fill, lost refresh + TTL repair
+    consistency_test.go:271: PASS same batch cancellation, stale replay, 12 concurrent batches: SQL relations = SQL count = Redis count = 64
+--- PASS: TestProjection (1.93s)
+=== RUN   TestProjection
+    consistency_test.go:229: PASS rollback, commit/claim/replay, pending cancellation, delayed publish
+    consistency_test.go:246: PASS eviction, stale fill, lost refresh + TTL repair
+    consistency_test.go:271: PASS same batch cancellation, stale replay, 12 concurrent batches: SQL relations = SQL count = Redis count = 64
+--- PASS: TestProjection (2.03s)
+=== RUN   TestProjection
+    consistency_test.go:229: PASS rollback, commit/claim/replay, pending cancellation, delayed publish
+    consistency_test.go:246: PASS eviction, stale fill, lost refresh + TTL repair
+    consistency_test.go:271: PASS same batch cancellation, stale replay, 12 concurrent batches: SQL relations = SQL count = Redis count = 64
+--- PASS: TestProjection (1.94s)
+PASS
+ok  	async-likes	7.312s

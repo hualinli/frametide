@@ -1,0 +1,20 @@
+=== RUN   TestProcessExit
+    restart_test.go:66: fresh process resumed after post-commit exit and consumed only the new cancellation
+--- PASS: TestProcessExit (2.70s)
+=== RUN   TestRoundTrip
+    restart_test.go:123: 16 writers, 100 actors, duplicate follow / unfollow / refollow: 100 -> 0 -> 100
+--- PASS: TestRoundTrip (1.47s)
+=== RUN   TestProcessExit
+    restart_test.go:66: fresh process resumed after post-commit exit and consumed only the new cancellation
+--- PASS: TestProcessExit (2.60s)
+=== RUN   TestRoundTrip
+    restart_test.go:123: 16 writers, 100 actors, duplicate follow / unfollow / refollow: 100 -> 0 -> 100
+--- PASS: TestRoundTrip (1.44s)
+=== RUN   TestProcessExit
+    restart_test.go:66: fresh process resumed after post-commit exit and consumed only the new cancellation
+--- PASS: TestProcessExit (2.73s)
+=== RUN   TestRoundTrip
+    restart_test.go:123: 16 writers, 100 actors, duplicate follow / unfollow / refollow: 100 -> 0 -> 100
+--- PASS: TestRoundTrip (1.56s)
+PASS
+ok  	m5verify	13.884s

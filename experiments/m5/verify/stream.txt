@@ -1,0 +1,32 @@
+=== RUN   TestCursor
+    stream_test.go:226: rollback + takeover: old worker fenced even at same cursor
+    stream_test.go:239: committed then interrupted, newer pending retained; physical delete survived replay
+    stream_test.go:250: re-like concurrent with cleanup; trimmed stream kept checkpoint anchor
+    stream_test.go:271: skips, interior holes and poison rejected; duplicate concurrent commits serialized
+    stream_test.go:291: 100 toggles + chunked trim + restart; true missing entry and missing anchor stopped progress
+--- PASS: TestCursor (1.71s)
+=== RUN   TestAck
+    stream_test.go:322: consumer group control: interrupted before and after ACK, XAUTOCLAIM replay safely acknowledged
+--- PASS: TestAck (1.79s)
+=== RUN   TestCursor
+    stream_test.go:226: rollback + takeover: old worker fenced even at same cursor
+    stream_test.go:239: committed then interrupted, newer pending retained; physical delete survived replay
+    stream_test.go:250: re-like concurrent with cleanup; trimmed stream kept checkpoint anchor
+    stream_test.go:271: skips, interior holes and poison rejected; duplicate concurrent commits serialized
+    stream_test.go:291: 100 toggles + chunked trim + restart; true missing entry and missing anchor stopped progress
+--- PASS: TestCursor (1.77s)
+=== RUN   TestAck
+    stream_test.go:322: consumer group control: interrupted before and after ACK, XAUTOCLAIM replay safely acknowledged
+--- PASS: TestAck (1.56s)
+=== RUN   TestCursor
+    stream_test.go:226: rollback + takeover: old worker fenced even at same cursor
+    stream_test.go:239: committed then interrupted, newer pending retained; physical delete survived replay
+    stream_test.go:250: re-like concurrent with cleanup; trimmed stream kept checkpoint anchor
+    stream_test.go:271: skips, interior holes and poison rejected; duplicate concurrent commits serialized
+    stream_test.go:291: 100 toggles + chunked trim + restart; true missing entry and missing anchor stopped progress
+--- PASS: TestCursor (2.07s)
+=== RUN   TestAck
+    stream_test.go:322: consumer group control: interrupted before and after ACK, XAUTOCLAIM replay safely acknowledged
+--- PASS: TestAck (1.78s)
+PASS
+ok  	m5verify	12.393s

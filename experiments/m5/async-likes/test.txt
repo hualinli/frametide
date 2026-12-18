@@ -1,0 +1,7 @@
+=== RUN   TestProjection
+    consistency_test.go:229: PASS rollback, commit/claim/replay, pending cancellation, delayed publish
+    consistency_test.go:246: PASS eviction, stale fill, lost refresh + TTL repair
+    consistency_test.go:271: PASS same batch cancellation, stale replay, 12 concurrent batches: SQL relations = SQL count = Redis count = 64
+--- PASS: TestProjection (1.99s)
+PASS
+ok  	async-likes	2.360s
