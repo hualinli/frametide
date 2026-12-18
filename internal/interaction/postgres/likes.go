@@ -220,3 +220,9 @@ func (s *Store) Snapshots(ctx context.Context, ids []int64) ([]counter.Snapshot,
 	err := s.db.WithContext(ctx).Table("video_like_counts").Where("video_id IN ?", ids).Find(&rows).Error
 	return rows, failure(err)
 }
+
+func (s *Store) Positions(ctx context.Context) ([]interaction.Progress, error) {
+	var rows []interaction.Progress
+	err := s.db.WithContext(ctx).Table("like_progress").Find(&rows).Error
+	return rows, err
+}

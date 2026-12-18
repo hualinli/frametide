@@ -1,0 +1,74 @@
+package state
+
+import (
+	"context"
+	"strconv"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/redis/go-redis/v9"
+
+	"frametide/internal/interaction"
+)
+
+type Positions interface {
+	Positions(context.Context) ([]interaction.Progress, error)
+}
+
+// Sample from the API, so a dead worker cannot mask its own backlog.
+// Never query Postgres or Redis on the Prometheus scrape path.
+func (s State) Observe(ctx context.Context, db Positions, reg prometheus.Registerer) {
+	length := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "frametide_like_stream_entries", Help: "Retained stream entries, including the committed anchor."}, []string{"partition"})
+	lag := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "frametide_like_oldest_seconds", Help: "Age of first entry after the sampled committed cursor."}, []string{"partition"})
+	sampled := prometheus.NewGauge(prometheus.GaugeOpts{Name: "frametide_like_sample_timestamp_seconds", Help: "Last successful progress sample."})
+	reg.MustRegister(length, lag, sampled)
+	go func() {
+		tick := time.NewTicker(5 * time.Second)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+			work, stop := context.WithTimeout(ctx, 2*time.Second)
+			if s.sample(work, db, length, lag) {
+				sampled.SetToCurrentTime()
+			}
+			stop()
+		}
+	}()
+}
+func (s State) sample(ctx context.Context, db Positions, length, lag *prometheus.GaugeVec) bool {
+	parts, err := db.Positions(ctx)
+	if err != nil || len(parts) != interaction.Partitions {
+		return false
+	}
+	size := make([]*redis.IntCmd, len(parts))
+	head := make([]*redis.XMessageSliceCmd, len(parts))
+	_, err = s.Client.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		for i, p := range parts {
+			key := prefix(p.PartitionID) + "stream"
+			size[i] = pipe.XLen(ctx, key)
+			head[i] = pipe.XRangeN(ctx, key, "("+p.Committed, "+", 1)
+		}
+		return nil
+	})
+	if err != nil {
+		return false
+	}
+	for i, p := range parts {
+		label := strconv.Itoa(p.PartitionID)
+		length.WithLabelValues(label).Set(float64(size[i].Val()))
+		age := 0.0
+		if rows := head[i].Val(); len(rows) > 0 {
+			e, err := parse(rows[0])
+			if err != nil {
+				return false
+			}
+			age = max(0, time.Since(e.At).Seconds())
+		}
+		lag.WithLabelValues(label).Set(age)
+	}
+	return true
+}

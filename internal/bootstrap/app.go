@@ -193,6 +193,9 @@ func run(lifetime context.Context, worker, project bool) error {
 	}
 	api := httpapi.New(addr, users, sessions, metrics)
 	interactions := interactionpg.New(db)
+	observe, stopObserve := context.WithCancel(lifetime)
+	defer stopObserve()
+	state.State{Client: rdb}.Observe(observe, interactions, metrics.Registry)
 	httpapi.RegisterInteractions(api, interaction.Service{
 		Favorites: interaction.Favorites{DB: interactions, IDs: ids},
 		Likes:     interaction.Likes{DB: interactions, Online: state.State{Client: rdb}},

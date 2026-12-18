@@ -120,11 +120,22 @@ func TestLikeProjection(t *testing.T) {
 	if n != 1 {
 		t.Fatal(n)
 	}
-	client.Del(ctx, "ft:like:{2}:e1:2:recent")
+	ok(t, client.Del(ctx, "ft:like:{2}:e1:2:recent").Err())
 	flags, e := likes.States(ctx, 2, []int64{11, 12, 13})
 	ok(t, e)
 	if !flags[13] || flags[12] {
 		t.Fatal(flags)
+	}
+	// Clear a cached counter, simulate delayed publication, then force a cold read.
+	ok(t, client.Del(ctx, "ft:likes:count:12").Err())
+	ok(t, stats.Publish(ctx, first))
+	if client.Exists(ctx, "ft:likes:count:12").Val() != 0 {
+		t.Fatal("stale publisher created cold key")
+	}
+	values, e = stats.Counts(ctx, []int64{12})
+	ok(t, e)
+	if values[12] != 0 {
+		t.Fatal("stale count", values)
 	}
 	if _, e = store.Apply(ctx, p, before); !errors.Is(e, interaction.ErrGap) {
 		t.Fatal(e)
