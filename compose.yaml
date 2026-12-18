@@ -19,10 +19,22 @@ services:
     image: redis:8.10.2-alpine
     environment:
       REDISCLI_AUTH: ${FT_DEV_PASSWORD:?run make init first}
-    command: ["redis-server", "--requirepass", "${FT_DEV_PASSWORD}", "--appendonly", "yes"]
+    command: ["redis-server", "--requirepass", "${FT_DEV_PASSWORD}", "--appendonly", "yes", "--maxmemory", "1gb", "--maxmemory-policy", "noeviction"]
     ports: ["127.0.0.1:16379:6379"]
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis-cache:
+    image: redis:8.10.2-alpine
+    environment:
+      REDISCLI_AUTH: ${FT_DEV_PASSWORD:?run make init first}
+    command: ["redis-server", "--requirepass", "${FT_DEV_PASSWORD}", "--appendonly", "no", "--save", "", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lfu"]
+    ports: ["127.0.0.1:16380:6379"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s

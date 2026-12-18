@@ -9,7 +9,7 @@ init: .env
 	@umask 077; pw=$$(openssl rand -hex 24) && printf 'FT_DEV_PASSWORD=%s\n' "$$pw" > "$@"
 
 up: init
-	docker compose up -d --wait postgres redis
+	docker compose up -d --wait postgres redis redis-cache
 
 migrate: up
 	COPYFILE_DISABLE=1 tar -C db/migrations -cf - . | docker compose run -T --rm --no-deps migrate

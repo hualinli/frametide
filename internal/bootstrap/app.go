@@ -143,12 +143,17 @@ func run(lifetime context.Context, worker bool) error {
 		jobs.Run(lifetime, uploads, probe.FFprobe{Limits: limits})
 		return nil
 	}
+	cache, err := cacheClient()
+	if err != nil {
+		return err
+	}
+	defer cache.Close()
 	users, err := user.NewService(userpg.NewRepository(db), ids)
 	if err != nil {
 		return err
 	}
 	sessions := auth.NewSessions(rdb, 7*24*time.Hour, 30*24*time.Hour)
-	metrics.RegisterPools(pool, rdb)
+	metrics.RegisterPools(pool, rdb, cache)
 	stop, err := serveDiagnostics(metrics, env("FT_METRICS_ADDR", "127.0.0.1:9091"), os.Getenv("FT_PPROF") == "1")
 	if err != nil {
 		return err
@@ -168,7 +173,7 @@ func run(lifetime context.Context, worker bool) error {
 	store := socialpg.New(db)
 	relationships := &social.Service{Store: store, Stats: store, Limit: limit}
 	if enabled {
-		relationships.Cache = followcache.New(rdb, store, metrics.Registry)
+		relationships.Cache = followcache.New(cache, store, metrics.Registry)
 	}
 	api := httpapi.New(addr, users, sessions, metrics)
 	httpapi.RegisterSocial(api, relationships, social.NewProfiles(store), middleware.RequireSession(sessions, metrics))

@@ -54,17 +54,23 @@ func (m *Metrics) Handler() http.Handler {
 }
 
 // Register pools once after startup. A scrape only reads local pool statistics.
-func (m *Metrics) RegisterPools(db *sql.DB, rdb *redis.Client) {
+func (m *Metrics) RegisterPools(db *sql.DB, rdb *redis.Client, caches ...*redis.Client) {
 	m.Registry.MustRegister(collectors.NewDBStatsCollector(db, "frametide"))
+	m.redisPool("frametide_redis_", rdb)
+	for _, cache := range caches {
+		m.redisPool("frametide_redis_cache_", cache)
+	}
+}
+func (m *Metrics) redisPool(prefix string, rdb *redis.Client) {
 	for state, get := range map[string]func(*redis.PoolStats) uint32{
 		"idle":  func(s *redis.PoolStats) uint32 { return s.IdleConns },
 		"total": func(s *redis.PoolStats) uint32 { return s.TotalConns },
 	} {
 		m.Registry.MustRegister(prometheus.NewGaugeFunc(prometheus.GaugeOpts{
-			Name: "frametide_redis_pool_" + state + "_connections", Help: "Redis " + state + " connections.",
+			Name: prefix + "pool_" + state + "_connections", Help: "Redis " + state + " connections.",
 		}, func() float64 { return float64(get(rdb.PoolStats())) }))
 	}
 	m.Registry.MustRegister(prometheus.NewCounterFunc(prometheus.CounterOpts{
-		Name: "frametide_redis_pool_timeouts_total", Help: "Redis connection pool wait timeouts.",
+		Name: prefix + "pool_timeouts_total", Help: "Redis connection pool wait timeouts.",
 	}, func() float64 { return float64(rdb.PoolStats().Timeouts) }))
 }
