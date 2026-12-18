@@ -1,0 +1,4 @@
+BEGIN;
+DROP TABLE profiles;
+DROP TABLE follows;
+COMMIT;

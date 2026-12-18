@@ -31,7 +31,12 @@ func Code(c *app.RequestContext) int {
 
 // Only explicitly registered errors may supply a response message.
 var statuses = map[*apperr.Error]int{
-	apperr.Quota: 409, apperr.VideoInvalid: 400, apperr.VideoConflict: 409, apperr.CoverInvalid: 400,
+	apperr.InvalidFollow:  400,
+	apperr.FollowLimit:    409,
+	apperr.InvalidProfile: 400,
+	apperr.InvalidAvatar:  400,
+	apperr.InvalidPage:    400,
+	apperr.Quota:          409, apperr.VideoInvalid: 400, apperr.VideoConflict: 409, apperr.CoverInvalid: 400,
 	apperr.Internal:           http.StatusInternalServerError,
 	apperr.InvalidJSON:        http.StatusBadRequest,
 	apperr.ExpectedJSON:       http.StatusUnsupportedMediaType,

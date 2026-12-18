@@ -10,6 +10,11 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 var (
+	InvalidFollow    = &Error{16001, "请检查用户 ID，不能关注自己。"}
+	FollowLimit      = &Error{16002, "已达到关注人数上限。"}
+	InvalidProfile   = &Error{16003, "昵称最多 32 个字符，简介最多 200 个字符。"}
+	InvalidAvatar    = &Error{16004, "请上传 5 MB 以内的 JPEG、PNG 或 WebP 图片。"}
+	InvalidPage      = &Error{16005, "请检查列表参数。"}
 	Internal         = &Error{10000, "服务器内部错误，请稍后重试。"}
 	InvalidJSON      = &Error{10001, "请求内容格式不正确。"}
 	ExpectedJSON     = &Error{10002, "请使用 application/json 提交请求。"}
