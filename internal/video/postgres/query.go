@@ -19,6 +19,9 @@ func (s *Store) Query(ctx context.Context, q video.Filter) ([]video.Item, error)
 	} else {
 		db = db.Where("v.status='published' AND v.visibility='public' AND v.moderation='normal' AND v.first_public_at IS NOT NULL")
 	}
+	if len(q.IDs) > 0 {
+		db = db.Where("v.id IN ?", q.IDs)
+	}
 	if q.AuthorID != 0 {
 		db = db.Where("v.author_id=?", q.AuthorID)
 	}

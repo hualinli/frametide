@@ -9,6 +9,7 @@ import (
 )
 
 type Filter struct {
+	IDs                    []int64
 	ID, AuthorID, BeforeID int64
 	Before                 time.Time
 	Limit                  int

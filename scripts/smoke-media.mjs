@@ -5,10 +5,14 @@ import { readFile } from 'node:fs/promises'
 
 const base = (process.env.BASE_URL ?? 'http://127.0.0.1:8080') + '/api/v1'
 const file = await readFile(process.argv[2])
-const request = async (path, token, status = 200, method = 'GET', data) => {
+const request = async (path, token, status = 200, method = 'GET', data, key) => {
   const res = await fetch(base + path, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token }) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(key && { 'Idempotency-Key': key }),
+      ...(token && { Authorization: 'Bearer ' + token }),
+    },
     body: data && JSON.stringify(data),
     signal: AbortSignal.timeout(8000),
   })
@@ -137,6 +141,48 @@ try {
     })
   await visibility('public')
   const published = await request(video, null)
+  const batch = async (token) => (await request('/interactions?ids=' + ready.video_id, token)).items[0]
+  const like = (on, key = randomUUID(), status = 200) =>
+    request(video + '/like', other, status, on ? 'PUT' : 'DELETE', undefined, key)
+  const authorLikes = async () =>
+    (await request('/users/' + published.author.id + '/profile', null)).stats.received_like_count
+  async function waitCount(count) {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      if ((await batch(null)).like_count === count && (await authorLikes()) === count) return
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+    assert.fail('like projection did not converge')
+  }
+  await request('/me/likes', null, 401)
+  await request('/me/favorites', null, 401)
+  await request(video + '/like', other, 400, 'PUT')
+  const key = randomUUID()
+  const duplicates = await Promise.all(Array.from({ length: 8 }, () => like(true, key)))
+  assert.equal(duplicates.filter((x) => x.changed).length, 1)
+  assert.equal((await batch(other)).liked, true)
+  assert.equal((await request('/me/likes', other)).items[0].id, ready.video_id)
+  await waitCount(1)
+  await like(false)
+  assert.equal((await like(true, key)).liked, false)
+  await waitCount(0)
+  await like(true)
+  await waitCount(1)
+  const folder = async (name) => (await request('/me/folders', other, 200, 'POST', { name })).id
+  const folders = [await folder('Go'), await folder('Redis')]
+  const save = async (ids, who = other, status = 200) =>
+    request(video + '/favorite', who, status, 'PUT', { folder_ids: ids })
+  await save(folders, owner, 400)
+  await save(folders)
+  await save(folders)
+  assert.equal((await batch(null)).favorite_count, 1)
+  assert.equal((await batch(other)).folder_ids.length, 2)
+  assert.equal((await request('/me/favorites?folder=' + folders[1], other)).items.length, 1)
+  await request('/me/folders/' + folders[0], owner, 404, 'DELETE')
+  await request('/me/folders/' + folders[0], other, 200, 'DELETE')
+  await save([])
+  assert.equal((await request('/me/favorites?folder=none', other)).items.length, 1)
+  assert.equal((await request('/me/favorites', owner)).items.length, 0)
+  assert.equal((await batch(null)).favorite_count, 1)
   assert.ok(published.first_public_at)
   const list = () => request('/users/' + published.author.id + '/videos', null)
   assert.equal((await list()).items[0].id, ready.video_id)
@@ -146,6 +192,14 @@ try {
   assert.equal((await fetch(play.url, { headers: { Range: 'bytes=0-21' } })).status, 206)
   await visibility('private')
   await request(video + '/playback', other, 404, 'POST')
+  await like(true, randomUUID(), 404)
+  await save([], other, 404)
+  assert.equal(await authorLikes(), 1)
+  for (const path of ['/me/favorites', '/me/likes']) {
+    const hidden = (await request(path, other)).items[0]
+    assert.ok(hidden.unavailable && !hidden.title && !hidden.cover_url)
+  }
+  await request(video + '/favorite', other, 200, 'DELETE')
   assert.equal((await list()).items.length, 0)
   await visibility('public')
   assert.equal((await get()).first_public_at, published.first_public_at)
@@ -176,6 +230,10 @@ try {
   await request(video, owner, 200, 'DELETE', deletion)
   await request(video, owner, 200, 'DELETE', deletion)
   await request(video + '/playback', owner, 404, 'POST')
+  assert.equal(await authorLikes(), 0)
+  await like(false)
+  assert.equal((await request('/me/likes', other)).items.length, 0)
+  console.log('PASS: likes, replay, counters, folders, removal and privacy')
   assert.equal((await list()).items.length, 0)
   console.log(
     'PASS: publication, covers, access, playback, deletion, conditional write, access control, async draft, range, invalid input and cancellation',

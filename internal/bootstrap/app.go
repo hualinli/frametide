@@ -183,7 +183,7 @@ func run(lifetime context.Context, worker, project bool) error {
 	if err != nil {
 		return errors.New("invalid FT_FOLLOW_CACHE")
 	}
-	if _, err := pool.ExecContext(lifetime, "SELECT follower_id,avatar_id FROM follows,profiles LIMIT 0"); err != nil {
+	if _, err := pool.ExecContext(lifetime, "SELECT follower_id,avatar_id,committed FROM follows,profiles,like_progress LIMIT 0"); err != nil {
 		return errors.New("social tables unavailable; run make migrate")
 	}
 	store := socialpg.New(db)
@@ -192,6 +192,12 @@ func run(lifetime context.Context, worker, project bool) error {
 		relationships.Cache = followcache.New(cache, store, metrics.Registry)
 	}
 	api := httpapi.New(addr, users, sessions, metrics)
+	interactions := interactionpg.New(db)
+	httpapi.RegisterInteractions(api, interaction.Service{
+		Favorites: interaction.Favorites{DB: interactions, IDs: ids},
+		Likes:     interaction.Likes{DB: interactions, Online: state.State{Client: rdb}},
+		Reader:    interactions, Counts: countcache.Cache{Client: cache, DB: interactions},
+	}, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterSocial(api, relationships, social.NewProfiles(store), middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterVideos(api, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterUploads(api, uploads, jobs, middleware.RequireSession(sessions, metrics))
