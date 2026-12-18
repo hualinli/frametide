@@ -233,7 +233,7 @@ export default function App() {
           localStorage.setItem(THEME, dark ? 'light' : 'dark')
           setDark(!dark)
         }}>{dark ? <Sun size={20}/> : <Moon size={20}/>}</button>)
-  const needsLogin=route==='studio'||route==='mine'||route.startsWith('edit/')
+  const needsLogin=route==='studio'||route==='mine'||route.startsWith('library/')||route.startsWith('edit/')
  if (route!=='login'&&route!=='studio'&&(!needsLogin||user)) {
  return <Videos key={route+user?.id} token={token} user={user} dark={dark} route={route} theme={themeButton} onExit={exit}/>
  }

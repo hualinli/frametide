@@ -1,0 +1,191 @@
+.gallery .reactions,
+.library-tabs,
+.folder-actions,
+.collection-dialog header,
+.collection-dialog footer,
+.collection-dialog form,
+.collection-dialog .choices label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gallery .reactions {
+  margin: 10px 0 0;
+  justify-content: flex-start;
+  color: var(--muted);
+}
+.reactions button {
+  min-height: 30px;
+  font-size: 14px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.reactions button:hover,
+.reactions button[aria-pressed='true'] {
+  color: var(--action);
+}
+.reactions button:first-child[aria-pressed='true'] {
+  color: #e54163;
+}
+.story .reactions {
+  gap: 24px;
+}
+.story .reactions svg {
+  width: 24px;
+  height: 24px;
+}
+.story .reactions button {
+  font-size: 16px;
+}
+.library-tabs {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.library-tabs a,
+.library-tabs button,
+.folder-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 10px 15px;
+  border-radius: 15px;
+  background: var(--soft);
+  font-size: 14px;
+}
+.gallery .library-tabs a[aria-current] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.folder-actions {
+  margin-bottom: 25px;
+}
+.library-tabs button,
+.folder-actions button {
+  color: var(--action);
+  background: none;
+}
+.collection-dialog {
+  background: var(--paper);
+  color: var(--ink);
+  width: min(420px, 90vw);
+  max-height: 85svh;
+  padding: 25px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px #0002;
+}
+.collection-dialog::backdrop {
+  background: rgba(9, 18, 24, 0.5);
+}
+.collection-dialog header,
+.collection-dialog footer {
+  justify-content: space-between;
+}
+.collection-dialog header {
+  font-size: 20px;
+}
+.collection-dialog footer {
+  margin-top: 23px;
+}
+.collection-dialog footer .cta {
+  margin-left: auto;
+}
+.collection-dialog p {
+  margin: 10px 0 18px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.collection-dialog p.error {
+  color: var(--error);
+}
+.collection-dialog .choices {
+  max-height: 36svh;
+  overflow: auto;
+}
+.collection-dialog .choices label {
+  margin: 0 0 5px;
+  padding: 10px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.choices input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.choices small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.collection-dialog form {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 10px 15px;
+}
+.collection-dialog form input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+}
+.collection-dialog form button,
+.gallery .poster.gone + button {
+  color: var(--action);
+}
+.gallery .poster.gone {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  .gallery .studio-bar .brand span {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .gallery .studio-bar .brand {
+    display: none;
+  }
+  .gallery .studio-bar > div {
+    width: 94%;
+    gap: 10px;
+  }
+  .gallery .studio-bar .library-link {
+    font-size: 0;
+  }
+  .gallery .studio-bar .library-link:after {
+    content: '收藏';
+    font-size: 13px;
+  }
+  .gallery .studio-bar .cta {
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+  .library-tabs {
+    gap: 6px;
+  }
+  .library-tabs a,
+  .library-tabs button {
+    font-size: 13px;
+    padding: 9px;
+  }
+}
+@media (max-width: 365px) {
+  .gallery .studio-bar > div {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .gallery .studio-bar .theme {
+    display: none;
+  }
+  .gallery .studio-bar .cta {
+    margin-left: auto;
+  }
+}

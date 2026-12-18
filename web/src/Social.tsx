@@ -10,7 +10,12 @@ type Person = User & {
   following: boolean
   followed_by: boolean
 }
-type Stats = { following_count: number; follower_count: number; video_count: number }
+type Stats = {
+  received_like_count: number
+  following_count: number
+  follower_count: number
+  video_count: number
+}
 type Profile = { user: Person; stats: Stats }
 type List = { items: Person[]; next_cursor: string }
 type Props = { user: User | null; token: string; onExit: (message: string) => void }
@@ -297,7 +302,9 @@ export function PublicProfile({ id, page }: { id: string; page: string }) {
         <Face person={p} />
         <div>
           <h1>{p.nickname || p.username}</h1>
-          <small>@{p.username}</small>
+          <small>
+            @{p.username} · 获赞 {stats.received_like_count}
+          </small>
           {p.bio && <p>{p.bio}</p>}
         </div>
         {user?.id === id ? (

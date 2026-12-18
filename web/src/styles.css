@@ -137,7 +137,7 @@ label:not(:first-child, .remember) { margin-top: 23px; }
 .switch .link { margin-left: 5px; }
 .error, .hint { margin-top: 12px; font-size: 14px; color: var(--error); line-height: 1.6; }
 .hint { margin-top: 8px; font-size: 13px; color: var(--muted); }
-footer { position: absolute; bottom: 30px; color: var(--muted); font-size: 12px; letter-spacing: .025em; }
+.content > footer { position: absolute; bottom: 30px; color: var(--muted); font-size: 12px; letter-spacing: .025em; }
 
 .avatar { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: #ffede5;
   color: #bb441e; font-size: 30px; font-weight: 650; margin-bottom: 22px; }
@@ -176,10 +176,10 @@ footer { position: absolute; bottom: 30px; color: var(--muted); font-size: 12px;
   .intro { margin-top: 6px; }
   form { margin-top: 28px; }
   .field, .primary, .secondary { height: 50px; }
-  footer { bottom: 19px; }
+  .content > footer { bottom: 19px; }
 }
 @media (max-height: 690px) and (min-width: 691px) {
   .content { padding-block: 74px; }
   .theme { top: 15px; }
-  footer { bottom: 14px; }
+  .content > footer { bottom: 14px; }
 }

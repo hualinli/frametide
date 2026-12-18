@@ -6,7 +6,11 @@ export const INVALID_SESSION = 11006
 type Envelope<T> = { code: number; message: string; data: T }
 
 export class ApiError extends Error {
-  constructor(public code: number, message: string, public requestId: string | null) {
+  constructor(
+    public code: number,
+    message: string,
+    public requestId: string | null,
+  ) {
     super(message)
   }
 }
@@ -17,14 +21,19 @@ export async function request<T>(
   data?: object,
   token?: string,
   signal?: AbortSignal,
+  operation?: string,
 ): Promise<T> {
   const headers = new Headers()
+  if (operation) headers.set('Idempotency-Key', operation)
   if (token) headers.set('Authorization', 'Bearer ' + token)
-  if (data) headers.set('Content-Type', data instanceof Blob ? 'application/octet-stream':'application/json')
+  if (data)
+    headers.set('Content-Type', data instanceof Blob ? 'application/octet-stream' : 'application/json')
 
   const timeout = AbortSignal.timeout(10000)
   const res = await fetch('/api/v1' + path, {
-    method, headers, body: data instanceof Blob ? data : data ? JSON.stringify(data) : undefined,
+    method,
+    headers,
+    body: data instanceof Blob ? data : data ? JSON.stringify(data) : undefined,
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
   const requestId = res.headers.get('X-Request-ID')
@@ -41,7 +50,8 @@ export async function request<T>(
 export const api = {
   register: (data: Credentials) => request<{ user: User }>('/auth/register', 'POST', data),
   login: (data: Credentials) => request<{ user: User; token: string }>('/auth/login', 'POST', data),
-  me: (token: string, signal: AbortSignal) => request<{ user: User }>('/users/me', 'GET', undefined, token, signal),
+  me: (token: string, signal: AbortSignal) =>
+    request<{ user: User }>('/users/me', 'GET', undefined, token, signal),
   rename: (token: string, username: string) =>
     request<{ user: User }>('/users/me/username', 'PATCH', { username }, token),
   logout: (token: string) => request<null>('/auth/logout', 'POST', undefined, token),

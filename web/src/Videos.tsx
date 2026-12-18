@@ -10,11 +10,14 @@ import {
 } from 'lucide-react'
 import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
 import Player from './Player'
+import { Controls, LibraryNav, Unavailable, useReactions } from './Interactions'
 import { SocialProvider, Byline, PublicProfile } from './Social'
 import './videos.css'
 import { useLimits } from './useLimits'
 
 type Video = {
+  unavailable?: boolean
+  added_at?: string
   id: string
   version: number
   title: string
@@ -57,6 +60,13 @@ function duration(ms: number) {
 export default function Videos({ token, user, route, theme, dark, onExit }: Props) {
   const [page, id] = route.split('/')
   const mine = page === 'mine'
+  const library = page === 'library'
+  const likes = library && id === 'likes'
+  const folderFilter = library && !likes && id !== 'favorites' ? '&folder=' + encodeURIComponent(id) : ''
+  function reload() {
+    setMore('')
+    setRefresh((n) => n + 1)
+  }
   const editing = page === 'edit'
   const detail = editing || page === 'watch'
   const author = page === 'author'
@@ -67,13 +77,17 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [more, setMore] = useState('')
-  const path = detail
-    ? '/videos/' + id
-    : mine
-      ? '/me/videos'
-      : author
-        ? '/users/' + id + '/videos'
-        : '/videos'
+  const path = library
+    ? likes
+      ? '/me/likes'
+      : '/me/favorites'
+    : detail
+      ? '/videos/' + id
+      : mine
+        ? '/me/videos'
+        : author
+          ? '/users/' + id + '/videos'
+          : '/videos'
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
@@ -91,10 +105,10 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
           if (!signal.aborted) setRows([v])
         } else {
           const data = await request<Page>(
-            path + '?limit=16&cursor=' + encodeURIComponent(more),
+            path + '?limit=16&cursor=' + encodeURIComponent(more) + folderFilter,
             'GET',
             undefined,
-            mine ? token : undefined,
+            mine || library ? token : undefined,
             signal,
           )
           if (signal.aborted) return
@@ -115,7 +129,27 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
     return () => controller.abort()
   }, [path, detail, more, refresh, token, mine, author, id])
   const video = rows[0]
-  const authors = [...new Set(rows.map((r) => r.author.id))].slice(-100).join(',')
+  const available = rows.filter((r) => !r.unavailable)
+  const ids = available
+    .filter((v) => v.status === 'published' && v.visibility === 'public' && v.moderation === 'normal')
+    .map((v) => v.id)
+    .join(',')
+  const reactions = useReactions(ids, token, onExit, refresh)
+  function controls(id: string) {
+    const item = reactions.items[id]
+    return (
+      item && (
+        <Controls
+          key={id + '-' + refresh}
+          token={token}
+          initial={item}
+          onExit={onExit}
+          changed={library ? reload : undefined}
+        />
+      )
+    )
+  }
+  const authors = [...new Set(available.map((r) => r.author.id))].slice(-100).join(',')
   const back = editing ? '#mine' : '#home'
   return (
     <main className={'layout gallery' + (dark ? ' dark' : '')}>
@@ -125,7 +159,10 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
             <img src="/mark.svg" alt="" />
             <span>FrameTide</span>
           </a>
-          <a href="#home" aria-current={!mine && !detail && !author && !contacts ? 'page' : undefined}>
+          <a
+            href="#home"
+            aria-current={!library && !mine && !detail && !author && !contacts ? 'page' : undefined}
+          >
             发现
           </a>
           {user && (
@@ -136,6 +173,15 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
           {user && (
             <a href={'#author/' + user.id} className="my-page">
               我的主页
+            </a>
+          )}
+          {user && (
+            <a
+              className="library-link"
+              href="#library/favorites"
+              aria-current={library ? 'page' : undefined}
+            >
+              喜欢与收藏
             </a>
           )}
           {theme}
@@ -154,6 +200,8 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
             </a>
           )}
           {(author || contacts) && <PublicProfile id={id} page={page} />}
+          {library && <LibraryNav token={token} onExit={onExit} section={id} refresh={refresh} />}
+          {reactions.error && <p className="error">{reactions.error}</p>}
           {error && (
             <p role="alert" className="error">
               {error} <button onClick={() => setRefresh(refresh + 1)}>重试</button>
@@ -173,6 +221,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                   <h1>{video.title || '未命名草稿'}</h1>
                   <Byline author={video.author} />
                   <p>{video.description}</p>
+                  {controls(video.id)}
                   <small>
                     {video.width} × {video.height} · {duration(video.duration_ms)}
                   </small>
@@ -188,7 +237,17 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
           {!detail && !contacts && (
             <>
               <div className="section-title">
-                <h1>{mine ? '我的作品' : author ? '公开作品' : '最新发布'}</h1>
+                <h1>
+                  {library
+                    ? likes
+                      ? '我的点赞'
+                      : '我的收藏'
+                    : mine
+                      ? '我的作品'
+                      : author
+                        ? '公开作品'
+                        : '最新发布'}
+                </h1>
                 <button
                   aria-label="刷新"
                   onClick={() => {
@@ -201,29 +260,43 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                 </button>
               </div>
               <div className="cards">
-                {rows.map((v) => (
-                  <article key={v.id}>
-                    <a className="poster" href={(mine ? '#edit/' : '#watch/') + v.id}>
-                      {v.cover_url ? (
-                        <img loading="lazy" src={v.cover_url} alt="" />
-                      ) : (
-                        <Clapperboard size={42} />
-                      )}
-                      {mine && <span>{state(v)}</span>}
-                      <small>
-                        <Play size={12} fill="currentColor" />
-                        {duration(v.duration_ms)}
-                      </small>
-                    </a>
-                    <a className="headline" href={(mine ? '#edit/' : '#watch/') + v.id}>
-                      {v.title || '未命名草稿'}
-                    </a>
-                    <Byline author={v.author} />
-                    <time>
-                      {new Date(mine ? v.updated_at : v.first_public_at!).toLocaleDateString('zh-CN')}
-                    </time>
-                  </article>
-                ))}
+                {rows.map((v) =>
+                  v.unavailable ? (
+                    <Unavailable
+                      key={v.id}
+                      id={v.id}
+                      liked={likes}
+                      token={token}
+                      onExit={onExit}
+                      refresh={reload}
+                    />
+                  ) : (
+                    <article key={v.id}>
+                      <a className="poster" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                        {v.cover_url ? (
+                          <img loading="lazy" src={v.cover_url} alt="" />
+                        ) : (
+                          <Clapperboard size={42} />
+                        )}
+                        {mine && <span>{state(v)}</span>}
+                        <small>
+                          <Play size={12} fill="currentColor" />
+                          {duration(v.duration_ms)}
+                        </small>
+                      </a>
+                      <a className="headline" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                        {v.title || '未命名草稿'}
+                      </a>
+                      <Byline author={v.author} />
+                      {controls(v.id)}
+                      <time>
+                        {new Date(
+                          v.added_at ?? (mine ? v.updated_at : v.first_public_at!),
+                        ).toLocaleDateString('zh-CN')}
+                      </time>
+                    </article>
+                  ),
+                )}
               </div>
               {cursor && !busy && !error && (
                 <button className="more" onClick={() => setMore(cursor)}>
@@ -232,12 +305,26 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
               )}
               {!video && !busy && !error && (
                 <div className="first-film">
-                  <h2>{mine ? '还没有作品' : '还没有公开作品'}</h2>
-                  {!author && (
-                    <a className="cta" href={user ? '#studio' : '#login'}>
-                      <ArrowUpFromLine size={18} />
-                      上传第一条视频
+                  <h2>
+                    {library
+                      ? likes
+                        ? '还没有点赞的作品'
+                        : '这里还没有收藏'
+                      : mine
+                        ? '还没有作品'
+                        : '还没有公开作品'}
+                  </h2>
+                  {library ? (
+                    <a className="cta" href="#home">
+                      去发现作品
                     </a>
+                  ) : (
+                    !author && (
+                      <a className="cta" href={user ? '#studio' : '#login'}>
+                        <ArrowUpFromLine size={18} />
+                        上传第一条视频
+                      </a>
+                    )
                   )}
                 </div>
               )}
