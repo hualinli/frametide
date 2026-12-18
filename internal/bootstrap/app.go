@@ -18,8 +18,12 @@ import (
 	"gorm.io/gorm/logger"
 
 	"frametide/internal/auth"
+	countcache "frametide/internal/counter/cache"
 	"frametide/internal/httpapi"
 	"frametide/internal/httpapi/middleware"
+	"frametide/internal/interaction"
+	interactionpg "frametide/internal/interaction/postgres"
+	"frametide/internal/interaction/state"
 	"frametide/internal/platform/mediajobs"
 	"frametide/internal/platform/monitor"
 	"frametide/internal/platform/objectstore"
@@ -44,11 +48,12 @@ func env(key, fallback string) string {
 }
 
 // Run assembles the HTTP process. Only local Compose uses the shared development secret.
-func Run() error { return run(context.Background(), false) }
+func Run() error { return run(context.Background(), false, false) }
 
-func RunMediaWorker(ctx context.Context) error { return run(ctx, true) }
+func RunMediaWorker(ctx context.Context) error { return run(ctx, true, false) }
 
-func run(lifetime context.Context, worker bool) error {
+func RunInteractionWorker(ctx context.Context) error { return run(ctx, false, true) }
+func run(lifetime context.Context, worker, project bool) error {
 	limits, err := loadLimits()
 	if err != nil {
 		return err
@@ -121,6 +126,17 @@ func run(lifetime context.Context, worker bool) error {
 
 	if _, err := pool.ExecContext(ctx, "SELECT cover_due_at FROM videos LIMIT 0"); err != nil {
 		return errors.New("media tables unavailable; run make migrate")
+	}
+	if project {
+		cache, err := cacheClient()
+		if err != nil {
+			return err
+		}
+		defer cache.Close()
+		store := interactionpg.New(db)
+		w := interaction.Worker{DB: store, Queue: state.State{Client: rdb}, Cache: countcache.Cache{Client: cache, DB: store}}
+		slog.Info("starting interaction worker", "partitions", interaction.Partitions)
+		return w.Run(lifetime)
 	}
 	setup, finish := context.WithTimeout(lifetime, 10*time.Second)
 	objects, err := objectstore.New(setup, limits, env("FT_S3_ENDPOINT", "http://127.0.0.1:9000"), env("FT_S3_BUCKET", "frametide"), env("FT_S3_ACCESS_KEY", "frametide-local"), env("FT_S3_SECRET_KEY", os.Getenv("FT_DEV_PASSWORD")))

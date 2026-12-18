@@ -1,4 +1,4 @@
-.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke media-up worker
+.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke media-up worker interaction-worker
 
 dev: migrate media-up
 	@./scripts/dev.sh
@@ -57,3 +57,6 @@ media-up: kafka
 
 worker: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/media-worker
+
+interaction-worker: init
+	@set -a; . ./.env; set +a; exec go run ./cmd/interaction-worker
