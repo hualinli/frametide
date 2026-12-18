@@ -82,9 +82,19 @@ func cursor(r video.Item, mine bool) string {
 	if mine {
 		t = r.UpdatedAt
 	}
-	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(t.UnixMicro(), 10) + "." + strconv.FormatInt(r.ID, 10)))
+	return encodeCursor(t, r.ID)
 }
-func pagination(c *app.RequestContext, q *video.Filter) bool {
+func encodeCursor(t time.Time, id int64) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(strconv.FormatInt(t.UnixMicro(), 10) + "." + strconv.FormatInt(id, 10)))
+}
+
+type pageParams struct {
+	Limit    int
+	BeforeID int64
+	Before   time.Time
+}
+
+func pagination(c *app.RequestContext, q *pageParams) bool {
 	limit := 20
 	if raw := c.Query("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -122,10 +132,12 @@ func (a videoHandler) list(mine bool) app.HandlerFunc {
 				return
 			}
 		}
-		if !pagination(c, &q) {
+		var page pageParams
+		if !pagination(c, &page) {
 			response.Fail(c, apperr.VideoInvalid)
 			return
 		}
+		q.Limit, q.Before, q.BeforeID = page.Limit, page.Before, page.BeforeID
 		rows, err := a.svc.List(ctx, viewer, q)
 		if err != nil {
 			response.Fail(c, err)

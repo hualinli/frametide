@@ -25,6 +25,9 @@ import (
 	"frametide/internal/platform/objectstore"
 	"frametide/internal/platform/probe"
 	"frametide/internal/platform/snowflake"
+	"frametide/internal/social"
+	"frametide/internal/social/followcache"
+	socialpg "frametide/internal/social/postgres"
 	"frametide/internal/upload"
 	uploadpg "frametide/internal/upload/postgres"
 	"frametide/internal/user"
@@ -151,7 +154,24 @@ func run(lifetime context.Context, worker bool) error {
 		return err
 	}
 	defer stop()
+	limit, err := strconv.ParseInt(env("FT_FOLLOW_LIMIT", "5000"), 10, 64)
+	if err != nil || limit < 1 || limit > 100000 {
+		return errors.New("FT_FOLLOW_LIMIT must be 1..100000")
+	}
+	enabled, err := strconv.ParseBool(env("FT_FOLLOW_CACHE", "true"))
+	if err != nil {
+		return errors.New("invalid FT_FOLLOW_CACHE")
+	}
+	if _, err := pool.ExecContext(lifetime, "SELECT follower_id,avatar_id FROM follows,profiles LIMIT 0"); err != nil {
+		return errors.New("social tables unavailable; run make migrate")
+	}
+	store := socialpg.New(db)
+	relationships := &social.Service{Store: store, Stats: store, Limit: limit}
+	if enabled {
+		relationships.Cache = followcache.New(rdb, store, metrics.Registry)
+	}
 	api := httpapi.New(addr, users, sessions, metrics)
+	httpapi.RegisterSocial(api, relationships, social.NewProfiles(store), middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterVideos(api, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterUploads(api, uploads, jobs, middleware.RequireSession(sessions, metrics))
 	slog.Info("starting FrameTide", "addr", addr, "node", node)
