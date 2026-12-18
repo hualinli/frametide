@@ -1,50 +1,26 @@
 package video
 
 import (
-	"bytes"
 	"context"
-	"image"
-	"image/jpeg"
-	_ "image/png"
 	"io"
 	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
-	"golang.org/x/image/draw"
-	_ "golang.org/x/image/webp"
 
 	"frametide/internal/apperr"
 	"frametide/internal/media"
+	"frametide/internal/platform/picture"
 )
 
-const MaxCoverBytes = 5_000_000
+const MaxCoverBytes = picture.MaxCoverBytes
 
-// Decode dimensions before allocating pixels. Always emit a fresh JPEG.
 func normalize(raw []byte) ([]byte, int, int, error) {
-	if len(raw) == 0 || len(raw) > MaxCoverBytes {
-		return nil, 0, 0, apperr.CoverInvalid
-	}
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || (format != "jpeg" && format != "png" && format != "webp") || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > 8192 || cfg.Height > 8192 || cfg.Width*cfg.Height > 16_000_000 {
-		return nil, 0, 0, apperr.CoverInvalid
-	}
-	src, _, err := image.Decode(bytes.NewReader(raw))
+	b, w, h, err := picture.JPEG(raw, 1280)
 	if err != nil {
 		return nil, 0, 0, apperr.CoverInvalid
 	}
-	w, h := cfg.Width, cfg.Height
-	if size := max(w, h); size > 1280 {
-		w, h = max(1, 1280*w/size), max(1, 1280*h/size)
-		dst := image.NewRGBA(image.Rect(0, 0, w, h))
-		draw.ApproxBiLinear.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
-		src = dst
-	}
-	var buf bytes.Buffer
-	if jpeg.Encode(&buf, src, &jpeg.Options{Quality: 86}) != nil {
-		return nil, 0, 0, apperr.CoverInvalid
-	}
-	return buf.Bytes(), w, h, nil
+	return b, w, h, nil
 }
 
 type FrameExtractor interface {
