@@ -1,6 +1,6 @@
 # FrameTide · 帧潮
 
-已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
 
 ## 本地启动
 
@@ -10,7 +10,7 @@
 make dev
 ```
 
-首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz 和独立的 `media-worker` 进程。API 和 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
+首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz、`media-worker` 和 `interaction-worker` 三个进程。API 和 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
 
 ### 打开前端
 
@@ -35,6 +35,12 @@ npm run dev
 登录后从「首页 → 我的主页」编辑昵称、简介和头像。点击作品作者访问主页，关注和粉丝列表对游客公开。使用不同浏览器或独立窗口验证回关与互关。已有环境需要先执行 `make migrate`，重新启动 API。M4 引入 000005_social，不修改已有账号。
 
 `FT_FOLLOW_LIMIT` 默认 5000，`FT_FOLLOW_CACHE=false` 可切换到数据库批查。运行 `node scripts/smoke-social.mjs` 验证关系与资料接口，脚本会在开发环境创建三个账号。详见[测试和计数基线](docs/relationships.md)。
+
+### 点赞与收藏
+
+登录后从发现页或详情页点赞、选择多个收藏夹。通过 [我的点赞](http://127.0.0.1:5173/#library/likes) 和 [全部收藏](http://127.0.0.1:5173/#library/favorites) 管理私人列表。主页获赞包含未删除的私密作品。
+
+从 M4 升级请先停止旧版写入进程，用 `make dev` 应用 000006 迁移并启动三个进程。迁移会锁定关注与作品表以回填历史计数。原 redis 保留数据卷，承担 State 角色，新增 redis-cache 对应宿主 16380。独立部署请分别设置 FT_REDIS_URL、FT_REDIS_CACHE_URL。运行时只启动一个互动 Worker，若手动运行则使用 `make interaction-worker`。详见 [M5 运行与对账](docs/m5.md) 和 [API](docs/api.md#m5-互动接口)。
 
 ### 查看监控
 

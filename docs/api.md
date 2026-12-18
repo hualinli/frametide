@@ -112,3 +112,22 @@ user 和列表 items 中每个人包含 id、username、nickname、bio、avatar_
 | 16005 | 400 | 列表参数或批量 ID 不合法 |
 
 超过服务器请求体上限的请求可能在进入业务层之前被拒绝。公开范围与降级策略见[关注设计](relationships.md)。
+
+## M5 互动接口
+
+沿用 /api/v1、统一响应和十进制字符串 ID。只有批量查询可匿名，其他接口均需 Bearer。所有收藏夹、点赞及收藏历史始终取当前登录用户。主页 stats 增加 received_like_count。
+
+| 请求 | 约定 |
+| --- | --- |
+| GET /interactions?ids=11,12 | 每次 1–100 个视频 ID。仅返回可互动作品，按 id 匹配 items。字段有 liked、favorited、like_count、favorite_count、folder_ids，游客没有个人状态 |
+| PUT、DELETE /videos/:id/like | 点赞、取消，必须携带 Idempotency-Key 请求头（非零 UUID）。返回当前 liked 和本次 changed。网络重试沿用原标识，新意图换标识，去重窗口 10 分钟 |
+| PUT /videos/:id/favorite | 无请求体保留已有归类，JSON 如 `{"folder_ids":["123","456"]}` 表示替换全部归类，空数组表示仅保留收藏 |
+| DELETE /videos/:id/favorite | 移除关系与所有归类，重复请求幂等 |
+| GET /me/folders | items 含 id、name、count，数量包括暂不可见的已收藏作品 |
+| POST /me/folders、PATCH /me/folders/:id | 创建、改名。JSON 如 `{"name":"周末看"}`，名称去空白后 1–50 字符，同用户不能重名 |
+| DELETE /me/folders/:id | 删除归类，不影响收藏本身 |
+| GET /me/likes、GET /me/favorites | 私人游标分页。返回 items、has_more、next_cursor，默认 20，最多 50。收藏支持 folder=none 或具体收藏夹 ID，省略时查询全部 |
+
+历史按 added_at、作品 ID 倒序，参数 limit、cursor。只能看到正常公开作品的详情，其他记录只返回 id、added_at 和 unavailable=true，可取消互动。列表不是固定快照，翻页过程中新增的内容通过刷新获取。新增互动时检查公开状态，删除或私密后不能新增；请求检查时已公开、随后才转私密的在途变更仍可生效。
+
+错误码 17001 / 400 表示收藏夹参数、归属或重名冲突，17002 / 400 表示点赞操作标识不合法或复用到不同意图。17003 / 503 表示在线状态无法确认、并发冲突或超过积压预算，稍后使用原操作 ID 重试。不可见作品新增互动返回 404。
