@@ -151,6 +151,7 @@ function Profile({ user, token, onChange, onExit }: {
     <section className="panel account" aria-labelledby="account-heading">
       <div className="avatar">{Array.from(user.username)[0]}</div>
       <h1 id="account-heading">我的账号</h1>
+      <a className="link" href={'#author/'+user.id}>我的主页与资料</a>
       <div className="details">
         {draft === null ? (
           <div className="row">

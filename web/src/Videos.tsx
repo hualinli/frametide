@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
 import Player from './Player'
+import { SocialProvider, Byline, PublicProfile } from './Social'
 import './videos.css'
 import { useLimits } from './useLimits'
 
@@ -59,6 +60,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
   const editing = page === 'edit'
   const detail = editing || page === 'watch'
   const author = page === 'author'
+  const contacts = page === 'followers' || page === 'following'
   const [rows, setRows] = useState<Video[]>([])
   const [cursor, setCursor] = useState('')
   const [busy, setBusy] = useState(true)
@@ -76,6 +78,10 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
     const controller = new AbortController()
     const signal = controller.signal
     async function fetchPage() {
+      if (contacts) {
+        setBusy(false)
+        return
+      }
       setBusy(true)
       setError('')
       try {
@@ -109,6 +115,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
     return () => controller.abort()
   }, [path, detail, more, refresh, token, mine, author, id])
   const video = rows[0]
+  const authors = [...new Set(rows.map((r) => r.author.id))].slice(-100).join(',')
   const back = editing ? '#mine' : '#home'
   return (
     <main className={'layout gallery' + (dark ? ' dark' : '')}>
@@ -118,12 +125,17 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
             <img src="/mark.svg" alt="" />
             <span>FrameTide</span>
           </a>
-          <a href="#home" aria-current={!mine && !detail && !author ? 'page' : undefined}>
+          <a href="#home" aria-current={!mine && !detail && !author && !contacts ? 'page' : undefined}>
             发现
           </a>
           {user && (
             <a href="#mine" aria-current={mine ? 'page' : undefined}>
               我的作品
+            </a>
+          )}
+          {user && (
+            <a href={'#author/' + user.id} className="my-page">
+              我的主页
             </a>
           )}
           {theme}
@@ -134,112 +146,105 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
         </div>
       </header>
       <section className="shelf">
-        {(detail || author) && (
-          <a className="return" href={back}>
-            <ArrowLeft size={17} />
-            {editing ? '我的作品' : '发现'}
-          </a>
-        )}
-        {error && (
-          <p role="alert" className="error">
-            {error} <button onClick={() => setRefresh(refresh + 1)}>重试</button>
-          </p>
-        )}
-        {detail && video && !error && (
-          <article className="viewer">
-            {video.moderation === 'normal' ? (
-              <Player id={video.id} token={token} poster={video.cover_url} />
-            ) : (
-              <p>作品已下架，无法播放。</p>
-            )}
-            {editing && video.author.id === user?.id ? (
-              <Editor initial={video} token={token} onExit={onExit} />
-            ) : (
-              <div className="story">
-                <h1>{video.title || '未命名草稿'}</h1>
-                <a href={'#author/' + video.author.id}>@{video.author.username}</a>
-                <p>{video.description}</p>
-                <small>
-                  {video.width} × {video.height} · {duration(video.duration_ms)}
-                </small>
-                {video.author.id === user?.id && (
-                  <a className="link" href={'#edit/' + video.id}>
-                    编辑作品
-                  </a>
-                )}
+        <SocialProvider user={user} token={token} authors={authors} onExit={onExit}>
+          {(detail || author || contacts) && (
+            <a className="return" href={back}>
+              <ArrowLeft size={17} />
+              {editing ? '我的作品' : '发现'}
+            </a>
+          )}
+          {(author || contacts) && <PublicProfile id={id} page={page} />}
+          {error && (
+            <p role="alert" className="error">
+              {error} <button onClick={() => setRefresh(refresh + 1)}>重试</button>
+            </p>
+          )}
+          {detail && video && !error && (
+            <article className="viewer">
+              {video.moderation === 'normal' ? (
+                <Player id={video.id} token={token} poster={video.cover_url} />
+              ) : (
+                <p>作品已下架，无法播放。</p>
+              )}
+              {editing && video.author.id === user?.id ? (
+                <Editor initial={video} token={token} onExit={onExit} />
+              ) : (
+                <div className="story">
+                  <h1>{video.title || '未命名草稿'}</h1>
+                  <Byline author={video.author} />
+                  <p>{video.description}</p>
+                  <small>
+                    {video.width} × {video.height} · {duration(video.duration_ms)}
+                  </small>
+                  {video.author.id === user?.id && (
+                    <a className="link" href={'#edit/' + video.id}>
+                      编辑作品
+                    </a>
+                  )}
+                </div>
+              )}
+            </article>
+          )}
+          {!detail && !contacts && (
+            <>
+              <div className="section-title">
+                <h1>{mine ? '我的作品' : author ? '公开作品' : '最新发布'}</h1>
+                <button
+                  aria-label="刷新"
+                  onClick={() => {
+                    setMore('')
+                    setRefresh(refresh + 1)
+                  }}
+                  disabled={busy}
+                >
+                  <RefreshCw size={19} className={busy ? 'spin' : ''} />
+                </button>
               </div>
-            )}
-          </article>
-        )}
-        {!detail && (
-          <>
-            <div className="section-title">
-              <h1>
-                {mine
-                  ? '我的作品'
-                  : author
-                    ? video
-                      ? video.author.username + ' 的作品'
-                      : '作者作品'
-                    : '最新发布'}
-              </h1>
-              <button
-                aria-label="刷新"
-                onClick={() => {
-                  setMore('')
-                  setRefresh(refresh + 1)
-                }}
-                disabled={busy}
-              >
-                <RefreshCw size={19} className={busy ? 'spin' : ''} />
-              </button>
-            </div>
-            <div className="cards">
-              {rows.map((v) => (
-                <article key={v.id}>
-                  <a className="poster" href={(mine ? '#edit/' : '#watch/') + v.id}>
-                    {v.cover_url ? (
-                      <img loading="lazy" src={v.cover_url} alt="" />
-                    ) : (
-                      <Clapperboard size={42} />
-                    )}
-                    {mine && <span>{state(v)}</span>}
-                    <small>
-                      <Play size={12} fill="currentColor" />
-                      {duration(v.duration_ms)}
-                    </small>
-                  </a>
-                  <a className="headline" href={(mine ? '#edit/' : '#watch/') + v.id}>
-                    {v.title || '未命名草稿'}
-                  </a>
-                  <div>
-                    <a href={'#author/' + v.author.id}>@{v.author.username}</a>
+              <div className="cards">
+                {rows.map((v) => (
+                  <article key={v.id}>
+                    <a className="poster" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                      {v.cover_url ? (
+                        <img loading="lazy" src={v.cover_url} alt="" />
+                      ) : (
+                        <Clapperboard size={42} />
+                      )}
+                      {mine && <span>{state(v)}</span>}
+                      <small>
+                        <Play size={12} fill="currentColor" />
+                        {duration(v.duration_ms)}
+                      </small>
+                    </a>
+                    <a className="headline" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                      {v.title || '未命名草稿'}
+                    </a>
+                    <Byline author={v.author} />
                     <time>
                       {new Date(mine ? v.updated_at : v.first_public_at!).toLocaleDateString('zh-CN')}
                     </time>
-                  </div>
-                </article>
-              ))}
-            </div>
-            {cursor && !busy && !error && (
-              <button className="more" onClick={() => setMore(cursor)}>
-                加载更多
-              </button>
-            )}
-            {!video && !busy && !error && (
-              <div className="first-film">
-                <h2>{mine ? '还没有作品' : '还没有公开作品'}</h2>
-                {!author && (
-                  <a className="cta" href={user ? '#studio' : '#login'}>
-                    <ArrowUpFromLine size={18} />
-                    上传第一条视频
-                  </a>
-                )}
+                  </article>
+                ))}
               </div>
-            )}
-          </>
-        )}
-        {busy && <p role="status">正在加载…</p>}
+              {cursor && !busy && !error && (
+                <button className="more" onClick={() => setMore(cursor)}>
+                  加载更多
+                </button>
+              )}
+              {!video && !busy && !error && (
+                <div className="first-film">
+                  <h2>{mine ? '还没有作品' : '还没有公开作品'}</h2>
+                  {!author && (
+                    <a className="cta" href={user ? '#studio' : '#login'}>
+                      <ArrowUpFromLine size={18} />
+                      上传第一条视频
+                    </a>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          {busy && <p role="status">正在加载…</p>}
+        </SocialProvider>
       </section>
     </main>
   )
