@@ -10,6 +10,9 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 var (
+	InvalidFolder    = &Error{17001, "请检查收藏夹归属、重名或名称长度（1–50 字）。"}
+	InvalidOperation = &Error{17002, "请使用有效且唯一的操作标识。"}
+	LikeBusy         = &Error{17003, "点赞状态正在同步，请稍后重试。"}
 	InvalidFollow    = &Error{16001, "请检查用户 ID，不能关注自己。"}
 	FollowLimit      = &Error{16002, "已达到关注人数上限。"}
 	InvalidProfile   = &Error{16003, "昵称最多 32 个字符，简介最多 200 个字符。"}
