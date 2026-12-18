@@ -17,3 +17,44 @@
 读取未命中时先取或初始化令牌，再查主库。singleflight 合并进程内同一用户的回源。临时集合使用独立 UUID，分批 Pipeline 构建，设过期时间。Lua 在发布前检查令牌、占位符和完整性，匹配才原子切换临时集合。失效操作原子更换令牌并移除旧集合。令牌丢失时残余集合不可用，重新生成令牌不能让它复活。令牌只比较相等，不用于业务事件排序。
 
 回填保护解决读旧快照晚于失效操作的问题。数据库提交与 Redis 失效之间仍有窗口，失败有限重试、记录指标与日志，TTL 兜底。缓存异常降级到 PostgreSQL 批查，保留禁用缓存的对照路径。登录认证仍依赖 Redis Session。测试用通道暂停旧读取，在写入提交及失效后才允许旧读取继续，验证旧集合不能覆盖新状态。
+
+## 落地选择
+
+- [迁移 000005](../db/migrations/000005_social.up.sql) 将资料与登录账号分开。资料惰性创建，空昵称回退到 username。文本和头像的写入只改各自的字段。图片复用封面解码、像素检查和重编码，最长边 256 像素。小头像保存在 profiles 的 bytea，读取列表只选元数据，头像通过带 UUID 的独立地址获取。这样替换图片无需处理旧对象回收，代价是头像读取占用 API 和数据库带宽。后续可迁移到私有对象存储。
+- [应用服务](../internal/social/service.go) 在事务中完成幂等和名额判断。FT_FOLLOW_LIMIT 取 1–100000，默认 5000。降低配额不删除已有关系。未登录用户的关系标志均为 false。头像上传与资料保存是两次独立请求，页面会提示部分成功。
+- [缓存](../internal/social/followcache/cache.go) 默认开启。每批最多 256 个成员，临时集合 60 秒，正式集合 300–360 秒，令牌 900 秒。初始化丢失的令牌时同步移除旧集合，发布时验证成员数。singleflight 按用户和令牌合并请求，避免新读取等待已失效的回源。反向关系仅按当页 ID 查数据库。Prometheus 指标 frametide_follow_cache_total 按 outcome 区分命中、未命中、发布、拒绝、降级和失效。失效失败重试一次，仍失败不撤销已提交的写入。
+- FT_FOLLOW_CACHE=false 跳过关注缓存读写，适合做 PostgreSQL 对照。所有 API 副本应使用一致配置，切换回缓存前等待旧缓存自然过期或清理对应命名空间。用户登录、会话检查仍需 Redis。缓存不提供跨数据库和 Redis 的原子性。
+
+## 复现与验收
+
+在仓库根目录运行以下命令。关系集成测试自行创建 PostgreSQL 18.6 临时容器，执行迁移和回滚，验证并发争抢、双向时间游标、重新关注与统计。Redis 测试使用独立随机键，暂停旧读、切换令牌并先完成新读取，再释放旧读，验证旧结果被拒绝。
+
+```sh
+FT_TEST_FOLLOWS=1 go test -race -count=1 -run '^TestFollows$' ./integration
+make up
+. ./.env
+FT_TEST_REDIS_URL="redis://default:$FT_DEV_PASSWORD@127.0.0.1:16379/0" go test -race -count=1 ./internal/social/...
+# 对运行中的开发 API 执行，会创建三个测试账号
+BASE_URL=http://127.0.0.1:8080 node scripts/smoke-social.mjs
+```
+
+2026-12-18 在独立环境分别以开启和关闭关注缓存运行 HTTP 验收。额外使用 Chromium 两个账号和游客窗口检查资料、回关、互关、取关与公开列表。真实 MP4 发布后，在卡片回关并进入详情确认互关状态。移动端检查宽度为 360 和 390 像素。
+
+## 粉丝数 COUNT 基线
+
+在已迁移的独立开发数据库执行。脚本在当前连接创建临时表，复制 follows 的三个索引，不改业务记录。通过 psql 执行，不能包在外层事务中。
+
+```sh
+docker compose exec -T postgres psql -U frametide -d frametide < scripts/bench-follow-count.sql
+```
+
+本机 PostgreSQL 18.6，临时表共 1,110,100 行。VACUUM ANALYZE 后每组预热一次，EXPLAIN ANALYZE 关闭节点计时，记录七次执行时间的中位数和最后一次扫描类型。单位为毫秒，不包含 HTTP 和网络开销。
+
+| 粉丝数 | 中位耗时 | 扫描 | Heap Fetches |
+| ---: | ---: | --- | ---: |
+| 100 | 0.006 | Index Only Scan | 0 |
+| 10,000 | 0.336 | Index Only Scan | 0 |
+| 100,000 | 3.532 | Index Only Scan | 0 |
+| 1,000,000 | 38.621 | Seq Scan | 不适用 |
+
+最后一组占全表约 90%，优化器选择顺序扫描。该结果取决于分布和缓存状态，不能推导固定切换阈值。此处测的是单条粉丝计数 SQL，不含主页其他聚合，也未测高并发 P99。M5 可复用样本，对比独立计数查询和写入代价。

@@ -1,6 +1,6 @@
 # FrameTide · 帧潮
 
-已实现账号与会话管理、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
 
 ## 本地启动
 
@@ -29,6 +29,12 @@ npm run dev
 登录后进入创作中心，选择 MP4 上传，校验成功后点击「编辑发布」。默认私密，选「公开」后发布即可在发现页看到卡片。进入「我的作品」管理草稿和发布记录。点击右上角头像进入账号管理。默认允许的上传来源为 `http://127.0.0.1:5173`。浏览器请使用页面给出的 127.0.0.1 地址。
 
 如果 8080 已被占用，在项目根目录执行 `FT_ADDR=127.0.0.1:18080 make dev`，再在 web 目录执行 `FT_API_URL=http://127.0.0.1:18080 npm run dev`。其他容器端口和联调方法见[上传说明](docs/uploads.md)。
+
+### 主页与关注
+
+登录后从「首页 → 我的主页」编辑昵称、简介和头像。点击作品作者访问主页，关注和粉丝列表对游客公开。使用不同浏览器或独立窗口验证回关与互关。已有环境需要先执行 `make migrate`，重新启动 API。M4 引入 000005_social，不修改已有账号。
+
+`FT_FOLLOW_LIMIT` 默认 5000，`FT_FOLLOW_CACHE=false` 可切换到数据库批查。运行 `node scripts/smoke-social.mjs` 验证关系与资料接口，脚本会在开发环境创建三个账号。详见[测试和计数基线](docs/relationships.md)。
 
 ### 查看监控
 

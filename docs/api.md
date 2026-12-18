@@ -84,3 +84,31 @@ const res = await fetch(eventsURL, {
 申请配额耗尽返回 409 / 12005。参数或文本不合法返回 400 / 13001。作品状态或版本冲突返回 409 / 13002，重新获取详情后再操作。无有效封面返回 400 / 13003。请求体超出服务器硬限制可能在到达业务层前被拒绝。
 
 默认图由 Worker 单独领取，空闲时每 2 秒检查到期任务，领取后推迟 10 分钟以便异常后恢复。草稿可先编辑，自动图或自定义图绑定均会增加版本。自定义封面最多 5,000,000 字节、单边 8192、总计 1600 万像素，重编码后长边至多 1280。列表只返回封面地址。所有签名链接都应按临时访问凭证保管。
+
+## M4 · 主页和关注
+
+沿用 /api/v1 前缀及统一 JSON 包装，ID 为十进制字符串。资料与关系列表公开，可附带 Bearer 凭证以获取当前查看者的关系。未提供凭证时两个标志均为 false。携带无效令牌返回 401。
+
+| 方法和路径 | 参数与返回值 |
+| --- | --- |
+| GET /users/:id/profile | 返回 user 和 stats，统计字段为 following_count、follower_count、video_count，仅计正常公开作品 |
+| PATCH /me/profile | 需登录，JSON 同时提交 nickname 和 bio，空串清除。昵称最多 32 字符，简介最多 200 字符 |
+| PUT /me/avatar | 需登录，直接发送 JPEG、PNG、WebP 二进制，最多 5,000,000 字节。保存后重新读取主页 |
+| GET /users/:id/avatar/:key | 按 avatar_url 获取 JPEG，成功返回图片，允许缓存 300 秒 |
+| PUT /users/:id/follow | 需登录，无请求体，关注成功返回 following=true |
+| DELETE /users/:id/follow | 需登录，无请求体，取关成功返回 following=false |
+| GET /users/:id/following | 公开关注列表，时间倒序 |
+| GET /users/:id/followers | 公开粉丝列表，时间倒序 |
+| GET /relationships?ids=101,102 | 一次查询最多 100 个用户，按 ID 匹配 items，忽略不存在的用户，重复 ID 合并 |
+
+user 和列表 items 中每个人包含 id、username、nickname、bio、avatar_url、following、followed_by。following 代表我关注了对方，followed_by 代表对方关注了我。两者同时为真表示互关。关系列表另含 followed_at，支持 limit（默认 20，最多 50）及 cursor。下一页沿用相同方向和用户，传入上页的 next_cursor，has_more 为 false 时结束。分页期间新关注可能需刷新首页才能看到。
+
+| 错误码 | HTTP | 含义 |
+| --- | --- | --- |
+| 16001 | 400 | 自关注或非法目标 |
+| 16002 | 409 | 达到关注上限 |
+| 16003 | 400 | 昵称或简介不符合要求 |
+| 16004 | 400 | 头像格式、大小或像素不符合要求 |
+| 16005 | 400 | 列表参数或批量 ID 不合法 |
+
+超过服务器请求体上限的请求可能在进入业务层之前被拒绝。公开范围与降级策略见[关注设计](relationships.md)。
