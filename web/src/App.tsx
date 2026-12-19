@@ -3,6 +3,7 @@ import { ArrowRight, Check, Eye, EyeOff, LoaderCircle, LockKeyhole, LogOut, Moon
 import { api, ApiError, describe, INVALID_SESSION, type User } from './api'
 import Studio from './Studio'
 import Videos from './Videos'
+import Shorts from './Shorts'
 
 const SESSION = 'frametide.session'
 const REMEMBERED = 'frametide.username'
@@ -233,6 +234,9 @@ export default function App() {
           localStorage.setItem(THEME, dark ? 'light' : 'dark')
           setDark(!dark)
         }}>{dark ? <Sun size={20}/> : <Moon size={20}/>}</button>)
+  if(!route||route==='shorts'){
+    return <Shorts key={user?.id||'guest'} token={token} user={user} onExit={exit}/>
+  }
   const needsLogin=route==='feed'||route==='studio'||route==='mine'||route.startsWith('library/')||route.startsWith('edit/')
  if (route!=='login'&&route!=='studio'&&(!needsLogin||user)) {
  return <Videos key={route+user?.id} token={token} user={user} dark={dark} route={route} theme={themeButton} onExit={exit}/>

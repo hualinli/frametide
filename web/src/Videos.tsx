@@ -261,6 +261,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
               <div className="section-title">
                 {!library && !mine && !author ? (
                   <nav className="feed-tabs" aria-label="视频动态">
+                    <a href="#shorts">短视频</a>
                     <a href="#home" aria-current={!feed ? 'page' : undefined}>
                       最新发布
                     </a>

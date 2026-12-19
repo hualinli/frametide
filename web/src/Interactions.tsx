@@ -3,7 +3,7 @@ import { Bookmark, Heart, FolderPlus, FolderOpen, Trash2, Pencil, X } from 'luci
 import { ApiError, describe, INVALID_SESSION, request } from './api'
 import './interactions.css'
 
-type Summary = {
+export type Summary = {
   id: string
   liked: boolean
   favorited: boolean
@@ -69,12 +69,15 @@ export function Controls({
   token,
   onExit,
   changed,
-}: { initial: Summary; changed?: () => void } & Props) {
+  onUpdate,
+}: { initial: Summary; changed?: () => void; onUpdate?: (item: Summary) => void } & Props) {
   const [item, setItem] = useState(initial)
   const [busy, setBusy] = useState(false)
   const [edit, setEdit] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { setItem(initial) }, [initial])
+  useEffect(() => {
+    setItem(initial)
+  }, [initial])
   async function toggle(action: 'like' | 'favorite', folders?: string[]) {
     if (!token) {
       location.hash = 'login'
@@ -95,6 +98,7 @@ export function Controls({
       if (liking) {
         const result = await like(item.id, on, token)
         if (result.liked !== on) setItem(item)
+        else onUpdate?.(data)
       } else {
         await request(
           '/videos/' + item.id + '/favorite',
@@ -102,12 +106,14 @@ export function Controls({
           on ? { folder_ids: folders } : undefined,
           token,
         )
-        setItem({
+        const updated = {
           ...item,
           favorited: on,
           folder_ids: folders || [],
           favorite_count: Math.max(0, item.favorite_count + Number(on) - Number(item.favorited)),
-        })
+        }
+        setItem(updated)
+        onUpdate?.(updated)
         setEdit(false)
       }
       changed?.()
