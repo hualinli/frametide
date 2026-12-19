@@ -193,12 +193,13 @@ func run(lifetime context.Context, worker, project bool) error {
 	defer stopObserve()
 	state.State{Client: rdb}.Observe(observe, interactions, metrics.Registry)
 	following.Observe = metrics.WatchFeed(observe, pool)
-	httpapi.RegisterInteractions(api, interaction.Service{
+	interactive := interaction.Service{
 		Favorites: interaction.Favorites{DB: interactions, IDs: ids},
 		Likes:     interaction.Likes{DB: interactions, Online: state.State{Client: rdb}},
 		Reader:    interactions, Counts: countcache.Cache{Client: cache, DB: interactions},
-	}, videos, middleware.RequireSession(sessions, metrics))
-	httpapi.RegisterFeed(api, following, videos, middleware.RequireSession(sessions, metrics))
+	}
+	httpapi.RegisterInteractions(api, interactive, videos, middleware.RequireSession(sessions, metrics))
+	httpapi.RegisterFeed(api, feed.Aggregator{Following: following, Videos: videos, People: relationships, Interactions: interactive}, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterSocial(api, relationships, social.NewProfiles(store), middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterVideos(api, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterUploads(api, uploads, jobs, middleware.RequireSession(sessions, metrics))

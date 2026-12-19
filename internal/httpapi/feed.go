@@ -2,52 +2,60 @@ package httpapi
 
 import (
 	"context"
+	"strconv"
+	"time"
+
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/server"
-	"time"
 
 	"frametide/internal/apperr"
 	"frametide/internal/feed"
 	"frametide/internal/httpapi/middleware"
 	"frametide/internal/httpapi/response"
-	"frametide/internal/video"
 )
 
-func RegisterFeed(h *server.Hertz, reader *feed.Reader, videos *video.Service, auth app.HandlerFunc) {
-	h.GET("/api/v1/feed/following", middleware.Timeout(5*time.Second), auth, func(ctx context.Context, c *app.RequestContext) {
+func RegisterFeed(h *server.Hertz, agg feed.Aggregator, auth app.HandlerFunc) {
+	group := h.Group("/api/v1/feed", middleware.Timeout(5*time.Second))
+	group.GET("/latest", middleware.OptionalSession(auth), feedPage(agg, false))
+	group.GET("/following", auth, feedPage(agg, true))
+}
+func feedPage(a feed.Aggregator, following bool) app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
 		c.Header("Cache-Control", "private, no-store")
 		var p pageParams
 		if !pagination(c, &p) {
 			response.Fail(c, apperr.InvalidPage)
 			return
 		}
-		user := middleware.UserID(c)
-		rows, err := reader.Page(ctx, user, feed.Position{At: p.Before, ID: p.BeforeID}, p.Limit)
+		rows, next, err := a.Page(ctx, middleware.UserID(c), following, feed.Position{At: p.Before, ID: p.BeforeID}, p.Limit-1)
 		if err != nil {
 			response.Fail(c, apperr.Unavailable)
 			return
 		}
-		next := ""
-		if len(rows) == p.Limit {
-			rows = rows[:len(rows)-1]
-			last := rows[len(rows)-1]
-			next = encodeCursor(last.At, last.ID)
+		cursor := ""
+		if next.ID > 0 {
+			cursor = encodeCursor(next.At, next.ID)
 		}
-		items := make([]map[string]any, 0, len(rows))
-		if len(rows) > 0 {
-			ids := make([]int64, len(rows))
-			for i, r := range rows {
-				ids[i] = r.ID
+		items := make([]map[string]any, len(rows))
+		for i, r := range rows {
+			v := r.Video
+			d := describeVideo(v)
+			author := map[string]any{"id": strconv.FormatInt(v.AuthorID, 10), "username": v.Username}
+			if p := r.Author; p != nil {
+				author["nickname"] = p.Nickname
+				author["avatar_url"] = ""
+				if p.AvatarID != "" {
+					author["avatar_url"] = "/api/v1/users/" + strconv.FormatInt(p.ID, 10) + "/avatar/" + p.AvatarID
+				}
 			}
-			visible, err := videos.List(ctx, user, video.Filter{IDs: ids, Following: user, Limit: len(ids)})
-			if err != nil {
-				response.Fail(c, err)
-				return
+			d["author"] = author
+			d["relationship"] = r.Relationship
+			d["interaction"] = r.Interaction
+			if v.Playback != nil {
+				d["playback"] = v.Playback
 			}
-			for _, v := range visible {
-				items = append(items, describeVideo(v))
-			}
+			items[i] = d
 		}
-		response.Success(c, 200, map[string]any{"items": items, "next_cursor": next, "has_more": next != ""})
-	})
+		response.Success(c, 200, map[string]any{"items": items, "next_cursor": cursor, "has_more": cursor != ""})
+	}
 }

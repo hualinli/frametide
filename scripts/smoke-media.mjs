@@ -260,10 +260,21 @@ try {
   assert.equal((await fetch(pair.items[1].url, { headers: { Range: 'bytes=0-31' } })).status, 206)
   const page1 = await following()
   assert.equal(page1.items[0].id, second.video_id)
+  assert.ok(page1.items[0].relationship.following)
+  assert.ok(page1.items[0].playback.url)
+  const latest = await request('/feed/latest?limit=3', null)
+  assert.equal(latest.items.filter((x) => x.playback).length, 2)
+  assert.equal(latest.items[0].playback.video_id, second.video_id)
+  assert.equal(
+    (await fetch(latest.items[0].playback.url, { headers: { Range: 'bytes=0-63' } })).status,
+    206,
+  )
   assert.ok(page1.next_cursor)
   const page2 = await following('&cursor=' + page1.next_cursor)
   assert.equal(page2.items[0].id, ready.video_id)
   assert.equal(page2.has_more, false)
+  assert.ok(!page2.items[0].playback)
+  assert.ok(page2.items[0].interaction.liked)
   await request(follow, other, 200, 'DELETE')
   assert.equal((await following()).items.length, 0)
   await request(follow, other, 200, 'PUT')

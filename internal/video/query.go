@@ -9,6 +9,7 @@ import (
 )
 
 type Filter struct {
+	GrantCount             int
 	Following              int64
 	IDs                    []int64
 	ID, AuthorID, BeforeID int64
@@ -17,6 +18,7 @@ type Filter struct {
 	Mine                   bool
 }
 type Item struct {
+	Playback *Grant
 	Video
 	Username      string
 	Source, Cover media.Asset
@@ -35,6 +37,12 @@ func (s *Service) List(ctx context.Context, viewer int64, q Filter) ([]Item, err
 		r := &rows[i]
 		if !(r.AuthorID == viewer && viewer > 0) && !r.CanPlay(viewer, r.Source) {
 			return nil, apperr.NotFound
+		}
+		if i < min(q.GrantCount, MaxGrants) {
+			r.Playback, err = s.sign(ctx, viewer, *r)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if r.Moderation == Normal && r.ActiveCover() != 0 {
 			kind := media.Generated
