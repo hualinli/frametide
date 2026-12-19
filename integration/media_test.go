@@ -49,11 +49,11 @@ func (f *testStorage) Changed(context.Context, int64) {}
 func (f *testStorage) Queue(a media.Asset) {
 	f.tasks = append(f.tasks, upload.Task{ID: a.ID, State: a.State, Generation: a.StateVersion})
 }
-func (f *testStorage) Inspect(context.Context, io.Reader, media.Asset) (media.Metadata, error) {
+func (f *testStorage) Prepare(context.Context, io.Reader, media.Asset) (media.Prepared, error) {
 	if f.inspect != nil {
 		f.inspect()
 	}
-	return media.Metadata{ETag: "etag", Bytes: 4, Width: 640, Height: 360, ContentType: "video/mp4", VideoCodec: "h264", DurationMS: 4000}, nil
+	return media.Prepared{Original: media.Metadata{ETag: "etag", Bytes: 4, Width: 640, Height: 360, ContentType: "video/mp4", VideoCodec: "h264", DurationMS: 4000}}, nil
 }
 
 // Only PostgreSQL is real here. The inspector can pause between claim and completion.

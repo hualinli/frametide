@@ -77,7 +77,11 @@ try {
   const link = (await request(path + '/preview', owner)).url
   const read = await fetch(link, { headers: { Range: 'bytes=0-63' } })
   assert.equal(read.status, 206)
-  assert.deepEqual(Buffer.from(await read.arrayBuffer()), file.subarray(0, 64))
+  assert.ok(ready.bitrate_bps > 0)
+  const optimized = Buffer.from(await read.arrayBuffer())
+  assert.equal(optimized.toString('ascii', 4, 8), 'ftyp')
+  if (file.indexOf('moov') < file.indexOf('mdat')) assert.deepEqual(optimized, file.subarray(0, 64))
+  else assert.ok(optimized.includes('moov'), 'optimized moov missing')
   await request(path, owner, 409, 'DELETE')
   const bad = await transfer(Buffer.from('not an mp4'))
   assert.equal(bad.failure, 'invalid_media')

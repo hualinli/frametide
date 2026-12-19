@@ -34,6 +34,7 @@ type assetDTO struct {
 	CreatedAt time.Time   `json:"created_at"`
 	Width     int         `json:"width,omitempty"`
 	Height    int         `json:"height,omitempty"`
+	Bitrate   int64       `json:"bitrate_bps,omitempty"`
 	Duration  int         `json:"duration_ms,omitempty"`
 	Failure   string      `json:"failure,omitempty"`
 }
@@ -45,6 +46,7 @@ func describeAsset(a media.Asset) assetDTO {
 		d.Width = a.Width
 		d.Height = a.Height
 		d.Duration = a.DurationMS
+		d.Bitrate = a.Bitrate()
 	}
 	return d
 }

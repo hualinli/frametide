@@ -117,3 +117,11 @@ func (s *RustFS) WriteCover(ctx context.Context, a media.Asset, data []byte) (st
 	}
 	return aws.ToString(out.ETag), nil
 }
+
+func (s *RustFS) WriteSource(ctx context.Context, a media.Asset, data io.ReadSeeker) (string, error) {
+	out, err := s.client.PutObject(ctx, &s3.PutObjectInput{Bucket: &a.Bucket, Key: &a.ObjectKey, ContentLength: &a.Bytes, ContentType: aws.String("video/mp4"), IfNoneMatch: aws.String("*"), Body: data})
+	if err != nil {
+		return "", apperr.Unavailable
+	}
+	return aws.ToString(out.ETag), nil
+}

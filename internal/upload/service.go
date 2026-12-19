@@ -28,6 +28,7 @@ type Tx interface {
 	FindRequest(context.Context, int64, uuid.UUID) (media.Asset, error)
 	Lock(context.Context, int64) (media.Asset, error)
 	Insert(context.Context, media.Asset) error
+	TakeReservation(context.Context, media.Asset) error
 	Save(context.Context, media.Asset, int64) error
 	CreateDraft(context.Context, video.Video) error
 	Bound(context.Context, int64) (bool, error)
@@ -36,6 +37,8 @@ type Tx interface {
 
 type Objects interface {
 	Bucket() string
+	WriteCover(context.Context, media.Asset, []byte) (string, error)
+	WriteSource(context.Context, media.Asset, io.ReadSeeker) (string, error)
 	PutURL(context.Context, media.Asset) (string, error)
 	Head(context.Context, media.Asset) (int64, string, error)
 	Open(context.Context, media.Asset) (io.ReadCloser, error)

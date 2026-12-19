@@ -10,11 +10,10 @@ import (
 
 	"frametide/internal/apperr"
 	"frametide/internal/media"
-	"frametide/internal/video"
 )
 
 type Inspector interface {
-	Inspect(context.Context, io.Reader, media.Asset) (media.Metadata, error)
+	Prepare(context.Context, io.Reader, media.Asset) (media.Prepared, error)
 }
 
 // A task is only a hint. The current state, object key and lease come from PostgreSQL.
@@ -37,7 +36,7 @@ func (s *Service) Process(ctx context.Context, task Task, probe Inspector) error
 		if (a.Kind != media.Source && task.State != media.Recycling) || a.Bucket != s.objects.Bucket() {
 			return media.ErrState
 		}
-		if err := a.Claim(task.State, task.Generation, token, now, now.Add(2*time.Minute)); err != nil {
+		if err := a.Claim(task.State, task.Generation, token, now, now.Add(6*time.Minute)); err != nil {
 			return err
 		}
 		if task.State == media.Recycling {
@@ -60,17 +59,12 @@ func (s *Service) Process(ctx context.Context, task Task, probe Inspector) error
 
 	// Perform remote I/O after releasing the row lock. Transient failures leave a
 	// durable due time and a bounded lease so the scanner can recover the work.
-	var metadata media.Metadata
-	work, cancel := context.WithTimeout(ctx, 100*time.Second)
+	var result outputs
+	work, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	switch a.State {
 	case media.Verifying:
-		body, err := s.objects.Open(work, a)
-		if err != nil {
-			return err
-		}
-		metadata, err = probe.Inspect(work, body, a)
-		body.Close()
+		result, err = s.prepare(work, a, probe)
 		if err != nil {
 			return err
 		}
@@ -96,21 +90,11 @@ func (s *Service) Process(ctx context.Context, task Task, probe Inspector) error
 				return err
 			}
 		} else {
-			if err := current.Verify(token, metadata, now); err != nil {
+			if err := current.Verify(token, result.original, now); err != nil {
 				return err
 			}
 		}
-		if err := tx.Save(ctx, current, old); err != nil {
-			return err
-		}
-		if current.State != media.Ready {
-			return nil
-		}
-		draft, err := video.NewDraft(current, now)
-		if err != nil {
-			return err
-		}
-		return tx.CreateDraft(ctx, draft)
+		return result.commit(ctx, tx, current, old, now)
 	})
 	if errors.Is(err, media.ErrLease) {
 		return nil
