@@ -1,6 +1,6 @@
 # FrameTide · 帧潮
 
-已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)、[关注流与通用事件投递](docs/m6.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
 
 ## 本地启动
 
@@ -10,7 +10,7 @@
 make dev
 ```
 
-首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz、`media-worker` 和 `interaction-worker` 三个进程。API 和 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
+首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务和首次公开发布主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz、`media-worker`、`interaction-worker`、`relay` 和 `feed-worker` 五个进程。API 和媒体 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
 
 ### 打开前端
 
@@ -42,6 +42,10 @@ npm run dev
 
 从 M4 升级请先停止旧版写入进程，用 `make dev` 应用 000006 迁移并启动三个进程。迁移会锁定关注与作品表以回填历史计数。原 redis 保留数据卷，承担 State 角色，新增 redis-cache 对应宿主 16380。独立部署请分别设置 FT_REDIS_URL、FT_REDIS_CACHE_URL。运行时只启动一个互动 Worker，若手动运行则使用 `make interaction-worker`。详见 [M5 运行与对账](docs/m5.md) 和 [API](docs/api.md#m5-互动接口)。
 
+### 关注流
+
+登录后点击发现页的「关注」，或打开[关注动态](http://127.0.0.1:5173/#feed)。关注作者后可查看其历史公开作品；自己的投稿只出现在最新发布和作品管理。M5 升级时先停旧写入进程，执行 `make dev` 应用 000007 迁移。历史作品通过回源可见，不补发旧事件。小账号默认纯拉，验证推送见 [M6 配置和验收](docs/m6.md)。
+
 ### 查看监控
 
 运行 API 后另开一个终端执行 `make monitor`，访问 [Grafana 运行概览](http://127.0.0.1:3000/)。本地面板已预置，无需导入。执行 `make monitor-down` 仅停止监控。指标含义、端口、鉴权中间件与可选 pprof 见[监控说明](docs/monitoring.md)。
@@ -52,7 +56,7 @@ npm run dev
 
 执行 `make kafka-smoke` 创建专用测试主题，以 franz-go 写入 100 条 JSON，收到确认后启动消费者，分批核对顺序和内容。重复执行可复用该主题。执行 `make kafka-down` 单独停止 Kafka，保留数据卷。
 
-媒体校验和资源回收使用 Kafka 通知与状态补偿。首次公开时间已落库，Outbox 和粉丝分发留到关注流阶段。见[事件写入策略与 WAL 对照实验](docs/events.md)。
+媒体校验和资源回收使用 Kafka 通知与状态补偿。首次公开的作品在同一事务写入 Outbox，Relay 转交 Kafka，Feed Worker 分发给活跃收件箱。见[事件写入策略与 WAL 对照实验](docs/events.md)。
 
 ### 后端验证
 
@@ -64,7 +68,7 @@ make test
 make test-redis
 ```
 
-[验收脚本](scripts/smoke-auth.sh)使用随机名字执行真实 HTTP 请求，每轮在目标服务创建三个测试用户。另可执行 `node scripts/smoke-media.mjs /path/to/valid.mp4` 验证直传、封面、发布、可见性和删除。该脚本在目标服务注册两个账号，测试作品在流程结束前软删除。只对开发环境运行。结束时在第一个终端按 Ctrl+C，再执行 `make down` 停止依赖，保留数据卷。
+[验收脚本](scripts/smoke-auth.sh)使用随机名字执行真实 HTTP 请求，每轮在目标服务创建三个测试用户。另可执行 `node scripts/smoke-media.mjs /path/to/valid.mp4` 验证直传、封面、发布、可见性和删除。该脚本在目标服务注册三个账号，测试作品在流程结束前软删除。只对开发环境运行。结束时在第一个终端按 Ctrl+C，再执行 `make down` 停止依赖，保留数据卷。
 
 | 入口 | 用途 |
 | --- | --- |
