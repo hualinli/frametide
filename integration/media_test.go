@@ -86,6 +86,7 @@ func TestUploadLifecycle(t *testing.T) {
 	}
 	migrate("000005_social.up")
 	migrate("000006_interactions.up")
+	migrate("000007_following.up")
 	must(db.Exec("INSERT INTO users(id,username,password_hash,created_at) VALUES (1,'demo','unused',?)", time.Now()).Error)
 	ctx := t.Context()
 	ids, err := snowflake.New(2)
@@ -159,9 +160,25 @@ func TestUploadLifecycle(t *testing.T) {
 	if err := videos.Edit(ctx, 1, v.ID, 2, "stale", ""); !errors.Is(err, apperr.VideoConflict) {
 		t.Fatalf("stale edit: %v", err)
 	}
+	var n int64
+	must(db.Table("outbox_events").Count(&n).Error)
+	if n != 0 {
+		t.Fatal("private distribution")
+	}
+	must(db.Exec("ALTER TABLE outbox_events RENAME TO missing_outbox").Error)
+	if videos.Visibility(ctx, 1, v.ID, 3, video.Public) == nil {
+		t.Fatal("committed without outbox")
+	}
+	must(db.Exec("ALTER TABLE missing_outbox RENAME TO outbox_events").Error)
 	must(videos.Visibility(ctx, 1, v.ID, 3, video.Public))
-	must(videos.Delete(ctx, 1, v.ID, 4))
-	must(videos.Delete(ctx, 1, v.ID, 4))
+	must(videos.Visibility(ctx, 1, v.ID, 4, video.Private))
+	must(videos.Visibility(ctx, 1, v.ID, 5, video.Public))
+	must(db.Table("outbox_events").Count(&n).Error)
+	if n != 1 {
+		t.Fatal("wrong delivery count", n)
+	}
+	must(videos.Delete(ctx, 1, v.ID, 6))
+	must(videos.Delete(ctx, 1, v.ID, 6))
 	a, err = store.Get(ctx, a.ID)
 	must(err)
 	if a.State != media.Recycling {
@@ -194,6 +211,7 @@ func TestUploadLifecycle(t *testing.T) {
 	if accepted != 4 {
 		t.Fatalf("one verifying plus %d new reservations", accepted)
 	}
+	migrate("000007_following.down")
 	migrate("000006_interactions.down")
 	migrate("000005_social.down")
 	down, err := os.ReadFile("../db/migrations/000002_media.down.sql")

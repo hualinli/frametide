@@ -9,10 +9,12 @@ import (
 
 	"frametide/internal/apperr"
 	"frametide/internal/media"
+	"frametide/internal/outbox"
 	"frametide/internal/platform/uow"
 )
 
 type Tx interface {
+	outbox.Appender
 	LockVideo(context.Context, int64) (Video, error)
 	SaveVideo(context.Context, Video, int64) error
 	AdjustStats(context.Context, int64, int64, int64, bool) error
@@ -88,7 +90,8 @@ func (s *Service) mutate(ctx context.Context, owner, id, version int64, deleting
 		if err != nil {
 			return err
 		}
-		now := time.Now().UTC()
+		now := time.Now().UTC().Truncate(time.Microsecond)
+		wasPublic := !v.FirstPublicAt.IsZero()
 		before := v.PublicContribution()
 		detached, err := apply(tx, &v, now)
 		if err != nil {
@@ -102,6 +105,19 @@ func (s *Service) mutate(ctx context.Context, owner, id, version int64, deleting
 		}
 		if err = tx.AdjustStats(ctx, v.AuthorID, v.ID, v.PublicContribution()-before, v.Status == Deleted); err != nil {
 			return err
+		}
+		if !wasPublic && !v.FirstPublicAt.IsZero() {
+			eventID, err := s.ids.Next()
+			if err != nil {
+				return err
+			}
+			event, err := v.publication(eventID)
+			if err != nil {
+				return err
+			}
+			if err = tx.Append(ctx, event); err != nil {
+				return err
+			}
 		}
 		for _, aid := range detached {
 			if aid == 0 {

@@ -7,6 +7,8 @@ import (
 
 	"frametide/internal/apperr"
 	counts "frametide/internal/counter/postgres"
+	"frametide/internal/outbox"
+	outboxpg "frametide/internal/outbox/postgres"
 	"frametide/internal/upload"
 	assetpg "frametide/internal/upload/postgres"
 	"frametide/internal/video"
@@ -23,6 +25,9 @@ type tx struct {
 	db *gorm.DB
 }
 
+func (t tx) Append(ctx context.Context, event outbox.Event) error {
+	return outboxpg.Append(ctx, t.db, event)
+}
 func dbError(err error) error {
 	var public *apperr.Error
 	if err == nil || errors.As(err, &public) || errors.Is(err, context.DeadlineExceeded) {
