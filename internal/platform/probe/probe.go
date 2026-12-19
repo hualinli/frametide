@@ -44,7 +44,7 @@ func (p FFprobe) Inspect(ctx context.Context, body io.Reader, asset media.Asset)
 		"--cap-drop=ALL", "--security-opt=no-new-privileges", "--user", "65534:65534", "--pids-limit", "64", "--cpus", "1", "--memory", "768m",
 		"--tmpfs", "/work:size=512m,mode=0700,uid=65534,gid=65534", "--entrypoint", "sh", strings.TrimSpace(image), "-ec",
 		`timeout 75 cat >/work/input.mp4
-    timeout 20 ffprobe -v error -protocol_whitelist file -f mov -show_entries format=duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate -of json /work/input.mp4 || exit 20`)
+    timeout 20 ffprobe -v error -protocol_whitelist file -f mov -show_entries format=duration,size:stream=codec_type,codec_name,width,height,avg_frame_rate:stream_side_data=rotation -of json /work/input.mp4 || exit 20`)
 	cmd.WaitDelay = 3 * time.Second
 	cmd.Stdin = in
 	result, err := cmd.Output()
@@ -66,6 +66,7 @@ func parse(raw []byte, a media.Asset, limits media.Limits) (media.Metadata, erro
 			Codec         string `json:"codec_name"`
 			Rate          string `json:"avg_frame_rate"`
 			Width, Height int
+			Side          []struct{ Rotation int } `json:"side_data_list"`
 		}
 	}
 	if err := json.Unmarshal(raw, &p); err != nil {
@@ -80,6 +81,7 @@ func parse(raw []byte, a media.Asset, limits media.Limits) (media.Metadata, erro
 		return media.Metadata{}, nil
 	}
 	m := media.Metadata{Bytes: size, ETag: a.ETag, ContentType: "video/mp4", DurationMS: int(math.Ceil(d * 1000))}
+	m.Tracks = len(p.Streams)
 	for _, v := range p.Streams {
 		switch v.Type {
 		case "video":
@@ -90,6 +92,11 @@ func parse(raw []byte, a media.Asset, limits media.Limits) (media.Metadata, erro
 				return media.Metadata{}, nil
 			}
 			m.VideoCodec, m.Width, m.Height = v.Codec, v.Width, v.Height
+			for _, side := range v.Side {
+				if side.Rotation != 0 {
+					m.Rotation = side.Rotation
+				}
+			}
 		case "audio":
 			if v.Codec != "aac" {
 				return media.Metadata{}, nil

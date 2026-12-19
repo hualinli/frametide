@@ -36,6 +36,7 @@ type Metadata struct {
 	ETag, ContentType         string
 	Width, Height, DurationMS int
 	VideoCodec, AudioCodec    string
+	Rotation, Tracks          int // transient probe values used for remux checks
 }
 
 func (m Metadata) valid(kind Kind) bool {
