@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"database/sql"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/redis/go-redis/v9"
@@ -75,11 +76,8 @@ func run(lifetime context.Context, worker, project bool) error {
 		return err
 	}
 
-	pgDSN, redisURL := os.Getenv("FT_POSTGRES_DSN"), os.Getenv("FT_REDIS_URL")
+	pgDSN, redisURL := databaseURL(), os.Getenv("FT_REDIS_URL")
 	if pw := os.Getenv("FT_DEV_PASSWORD"); pw != "" {
-		if pgDSN == "" {
-			pgDSN = "postgres://" + url.UserPassword("frametide", pw).String() + "@127.0.0.1:15432/frametide?sslmode=disable"
-		}
 		if redisURL == "" {
 			redisURL = "redis://" + url.UserPassword("default", pw).String() + "@127.0.0.1:16379/0"
 		}
@@ -96,22 +94,11 @@ func run(lifetime context.Context, worker, project bool) error {
 	rdb := redis.NewClient(opts)
 	rdb.AddHook(metrics)
 	defer rdb.Close()
-	cfg, err := pgx.ParseConfig(pgDSN)
+	db, pool, err := openDB(pgDSN, metrics)
 	if err != nil {
-		return errors.New("invalid PostgreSQL configuration")
+		return err
 	}
-	cfg.Tracer = metrics
-	pool := stdlib.OpenDB(*cfg)
 	defer pool.Close()
-	db, err := gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{
-		DisableAutomaticPing: true, Logger: logger.Default.LogMode(logger.Silent),
-	})
-	if err != nil {
-		return errors.New("cannot initialize GORM")
-	}
-	pool.SetMaxOpenConns(16)
-	pool.SetMaxIdleConns(4)
-	pool.SetConnMaxLifetime(30 * time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := pool.PingContext(ctx); err != nil {
@@ -207,4 +194,37 @@ func run(lifetime context.Context, worker, project bool) error {
 	slog.Info("starting FrameTide", "addr", addr, "node", node)
 	api.Spin()
 	return nil
+}
+
+func databaseURL() string {
+	if dsn := os.Getenv("FT_POSTGRES_DSN"); dsn != "" {
+		return dsn
+	}
+	if pw := os.Getenv("FT_DEV_PASSWORD"); pw != "" {
+		return "postgres://" + url.UserPassword("frametide", pw).String() + "@127.0.0.1:15432/frametide?sslmode=disable"
+	}
+	return ""
+}
+func openDB(pgDSN string, metrics *monitor.Metrics) (*gorm.DB, *sql.DB, error) {
+	if pgDSN == "" {
+		return nil, nil, errors.New("missing FT_POSTGRES_DSN")
+	}
+	cfg, err := pgx.ParseConfig(pgDSN)
+	if err != nil {
+		return nil, nil, errors.New("invalid PostgreSQL configuration")
+	}
+	cfg.Tracer = metrics
+	pool := stdlib.OpenDB(*cfg)
+
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: pool}), &gorm.Config{
+		DisableAutomaticPing: true, Logger: logger.Default.LogMode(logger.Silent),
+	})
+	if err != nil {
+		pool.Close()
+		return nil, nil, errors.New("cannot initialize GORM")
+	}
+	pool.SetMaxOpenConns(16)
+	pool.SetMaxIdleConns(4)
+	pool.SetConnMaxLifetime(30 * time.Minute)
+	return db, pool, nil
 }
