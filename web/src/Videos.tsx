@@ -58,7 +58,8 @@ function duration(ms: number) {
 }
 
 export default function Videos({ token, user, route, theme, dark, onExit }: Props) {
-  const [page, id] = route.split('/')
+  const [page, id, origin] = route.split('/')
+  const feed = page === 'feed'
   const mine = page === 'mine'
   const library = page === 'library'
   const likes = library && id === 'likes'
@@ -77,17 +78,19 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [more, setMore] = useState('')
-  const path = library
-    ? likes
-      ? '/me/likes'
-      : '/me/favorites'
-    : detail
-      ? '/videos/' + id
-      : mine
-        ? '/me/videos'
-        : author
-          ? '/users/' + id + '/videos'
-          : '/videos'
+  const path = feed
+    ? '/feed/following'
+    : library
+      ? likes
+        ? '/me/likes'
+        : '/me/favorites'
+      : detail
+        ? '/videos/' + id
+        : mine
+          ? '/me/videos'
+          : author
+            ? '/users/' + id + '/videos'
+            : '/videos'
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
@@ -105,10 +108,13 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
           if (!signal.aborted) setRows([v])
         } else {
           const data = await request<Page>(
-            path + '?limit=16&cursor=' + encodeURIComponent(more) + folderFilter,
+            path +
+              (feed ? '?limit=20&cursor=' : '?limit=16&cursor=') +
+              encodeURIComponent(more) +
+              folderFilter,
             'GET',
             undefined,
-            mine || library ? token : undefined,
+            feed || mine || library ? token : undefined,
             signal,
           )
           if (signal.aborted) return
@@ -150,7 +156,9 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
     )
   }
   const authors = [...new Set(available.map((r) => r.author.id))].slice(-100).join(',')
-  const back = editing ? '#mine' : '#home'
+  const back = editing ? '#mine' : origin === 'feed' ? '#feed' : '#home'
+  const link = (videoId: string) =>
+    mine ? '#edit/' + videoId : '#watch/' + videoId + (feed ? '/feed' : '')
   return (
     <main className={'layout gallery' + (dark ? ' dark' : '')}>
       <header className="studio-bar">
@@ -192,11 +200,25 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
         </div>
       </header>
       <section className="shelf">
-        <SocialProvider user={user} token={token} authors={authors} onExit={onExit}>
+        <SocialProvider
+          user={user}
+          token={token}
+          authors={authors}
+          onExit={onExit}
+          onUnfollow={
+            feed
+              ? () => {
+                  setRows([])
+                  setCursor('')
+                  reload()
+                }
+              : undefined
+          }
+        >
           {(detail || author || contacts) && (
             <a className="return" href={back}>
               <ArrowLeft size={17} />
-              {editing ? '我的作品' : '发现'}
+              {editing ? '我的作品' : origin === 'feed' ? '关注动态' : '发现'}
             </a>
           )}
           {(author || contacts) && <PublicProfile id={id} page={page} />}
@@ -237,17 +259,18 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
           {!detail && !contacts && (
             <>
               <div className="section-title">
-                <h1>
-                  {library
-                    ? likes
-                      ? '我的点赞'
-                      : '我的收藏'
-                    : mine
-                      ? '我的作品'
-                      : author
-                        ? '公开作品'
-                        : '最新发布'}
-                </h1>
+                {!library && !mine && !author ? (
+                  <nav className="feed-tabs" aria-label="视频动态">
+                    <a href="#home" aria-current={!feed ? 'page' : undefined}>
+                      最新发布
+                    </a>
+                    <a href="#feed" aria-current={feed ? 'page' : undefined}>
+                      关注
+                    </a>
+                  </nav>
+                ) : (
+                  <h1>{library ? (likes ? '我的点赞' : '我的收藏') : mine ? '我的作品' : '公开作品'}</h1>
+                )}
                 <button
                   aria-label="刷新"
                   onClick={() => {
@@ -272,7 +295,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                     />
                   ) : (
                     <article key={v.id}>
-                      <a className="poster" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                      <a className="poster" href={link(v.id)}>
                         {v.cover_url ? (
                           <img loading="lazy" src={v.cover_url} alt="" />
                         ) : (
@@ -284,7 +307,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                           {duration(v.duration_ms)}
                         </small>
                       </a>
-                      <a className="headline" href={(mine ? '#edit/' : '#watch/') + v.id}>
+                      <a className="headline" href={link(v.id)}>
                         {v.title || '未命名草稿'}
                       </a>
                       <Byline author={v.author} />
@@ -303,18 +326,20 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                   加载更多
                 </button>
               )}
-              {!video && !busy && !error && (
+              {!video && !busy && !error && !cursor && (
                 <div className="first-film">
                   <h2>
-                    {library
-                      ? likes
-                        ? '还没有点赞的作品'
-                        : '这里还没有收藏'
-                      : mine
-                        ? '还没有作品'
-                        : '还没有公开作品'}
+                    {feed
+                      ? '关注的作者还没有公开作品'
+                      : library
+                        ? likes
+                          ? '还没有点赞的作品'
+                          : '这里还没有收藏'
+                        : mine
+                          ? '还没有作品'
+                          : '还没有公开作品'}
                   </h2>
-                  {library ? (
+                  {feed || library ? (
                     <a className="cta" href="#home">
                       去发现作品
                     </a>

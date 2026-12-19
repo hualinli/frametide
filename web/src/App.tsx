@@ -225,7 +225,7 @@ export default function App() {
   }, [token, user, retry])
 
   useEffect(() => {
-    document.title = (route==='studio'?'创作中心':route==='mine'?'我的作品':route==='login'?'账号登录与注册':'短视频') + ' · 帧潮 FrameTide'
+    document.title = (route==='feed'?'关注动态':route==='studio'?'创作中心':route==='mine'?'我的作品':route==='login'?'账号登录与注册':'短视频') + ' · 帧潮 FrameTide'
   }, [route])
 
   const themeLabel = dark ? '切换到浅色模式' : '切换到深色模式'
@@ -233,7 +233,7 @@ export default function App() {
           localStorage.setItem(THEME, dark ? 'light' : 'dark')
           setDark(!dark)
         }}>{dark ? <Sun size={20}/> : <Moon size={20}/>}</button>)
-  const needsLogin=route==='studio'||route==='mine'||route.startsWith('library/')||route.startsWith('edit/')
+  const needsLogin=route==='feed'||route==='studio'||route==='mine'||route.startsWith('library/')||route.startsWith('edit/')
  if (route!=='login'&&route!=='studio'&&(!needsLogin||user)) {
  return <Videos key={route+user?.id} token={token} user={user} dark={dark} route={route} theme={themeButton} onExit={exit}/>
  }

@@ -36,7 +36,8 @@ export function SocialProvider({
   onExit,
   children,
   authors,
-}: { children: ReactNode; authors: string } & Props) {
+  onUnfollow,
+}: { onUnfollow?: () => void; children: ReactNode; authors: string } & Props) {
   const [people, setPeople] = useState<Record<string, Person>>({})
   const [pending, setPending] = useState<string[]>([])
   const [error, setError] = useState('')
@@ -80,6 +81,7 @@ export function SocialProvider({
       )
       update([{ ...p, following: data.following }])
       setRevision((n) => n + 1)
+      if (!data.following) onUnfollow?.()
     } catch (e) {
       report(e)
     } finally {
