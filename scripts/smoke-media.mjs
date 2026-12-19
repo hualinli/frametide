@@ -1,4 +1,4 @@
-// Run only against a development environment. Creates two test accounts and deletes both test videos.
+// Run only against a development environment. Creates three test accounts and deletes both test videos.
 import { strict as assert } from 'node:assert'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -27,7 +27,9 @@ async function signup() {
   return (await request('/auth/login', null, 200, 'POST', credentials)).token
 }
 const owner = await signup(),
-  other = await signup()
+  other = await signup(),
+  spare = await signup()
+const following = (suffix = '') => request('/feed/following?limit=1' + suffix, other)
 async function transfer(bytes) {
   const input = { request_id: randomUUID(), size: bytes.length }
   const apply = () => request('/media/uploads', owner, 200, 'POST', input)
@@ -139,8 +141,19 @@ try {
       version: (await get()).version,
       visibility: scope,
     })
+  await request('/feed/following', null, 401)
+  await request('/feed/following?cursor=bad', other, 400)
+  assert.equal((await following()).items.length, 0)
+  const ownerID = (await request('/users/me', owner)).user.id
+  const spareID = (await request('/users/me', spare)).user.id
+  const follow = '/users/' + ownerID + '/follow'
+  await request('/users/' + spareID + '/follow', other, 200, 'PUT')
+  await request(follow, other, 200, 'PUT')
+  assert.equal((await following()).items.length, 0)
   await visibility('public')
   const published = await request(video, null)
+  assert.equal((await following()).items[0].id, ready.video_id)
+  assert.equal((await request('/feed/following', owner)).items.length, 0)
   const batch = async (token) => (await request('/interactions?ids=' + ready.video_id, token)).items[0]
   const like = (on, key = randomUUID(), status = 200) =>
     request(video + '/like', other, status, on ? 'PUT' : 'DELETE', undefined, key)
@@ -191,6 +204,7 @@ try {
   const play = await request(video + '/playback', null, 200, 'POST')
   assert.equal((await fetch(play.url, { headers: { Range: 'bytes=0-21' } })).status, 206)
   await visibility('private')
+  assert.equal((await following()).items.length, 0)
   await request(video + '/playback', other, 404, 'POST')
   await like(true, randomUUID(), 404)
   await save([], other, 404)
@@ -215,6 +229,21 @@ try {
     version: nextDraft.version,
     visibility: 'public',
   })
+  if (process.env.FT_CHECK_FANOUT) {
+    const viewer = (await request('/users/me', other)).user.id
+    console.log('inbox-check', viewer, second.video_id)
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+  const page1 = await following()
+  assert.equal(page1.items[0].id, second.video_id)
+  assert.ok(page1.next_cursor)
+  const page2 = await following('&cursor=' + page1.next_cursor)
+  assert.equal(page2.items[0].id, ready.video_id)
+  assert.equal(page2.has_more, false)
+  await request(follow, other, 200, 'DELETE')
+  assert.equal((await following()).items.length, 0)
+  await request(follow, other, 200, 'PUT')
+  assert.equal((await following()).items[0].id, second.video_id)
   const byAuthor = '/users/' + published.author.id + '/videos?limit=1'
   const first = await request(byAuthor, null)
   assert.ok(first.has_more && first.next_cursor)
@@ -231,6 +260,7 @@ try {
   await request(video, owner, 200, 'DELETE', deletion)
   await request(video + '/playback', owner, 404, 'POST')
   assert.equal(await authorLikes(), 0)
+  assert.equal((await following()).items.length, 0)
   await like(false)
   assert.equal((await request('/me/likes', other)).items.length, 0)
   console.log('PASS: likes, replay, counters, folders, removal and privacy')
@@ -239,5 +269,5 @@ try {
     'PASS: publication, covers, access, playback, deletion, conditional write, access control, async draft, range, invalid input and cancellation',
   )
 } finally {
-  await Promise.all([owner, other].map((token) => request('/auth/logout', token, 200, 'POST')))
+  await Promise.all([owner, other, spare].map((token) => request('/auth/logout', token, 200, 'POST')))
 }

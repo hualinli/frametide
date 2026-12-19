@@ -3,6 +3,7 @@ package social
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"frametide/internal/apperr"
@@ -55,6 +56,9 @@ type Cache interface {
 	Invalidate(context.Context, int64)
 }
 type Service struct {
+	Inbox interface {
+		Invalidate(context.Context, int64) error
+	}
 	Store Store
 	Stats UserStatsReader
 	Cache Cache
@@ -92,6 +96,13 @@ func (s *Service) Set(ctx context.Context, actor, target int64, follow bool) err
 		}
 		return tx.Insert(ctx, actor, target, time.Now().UTC())
 	})
+	if err == nil && changed && s.Inbox != nil {
+		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), 400*time.Millisecond)
+		if e := s.Inbox.Invalidate(work, actor); e != nil {
+			slog.Warn("feed invalidation deferred to expiry", "error", e)
+		}
+		cancel()
+	}
 	if err == nil && changed && s.Cache != nil {
 		s.Cache.Invalidate(context.WithoutCancel(ctx), actor)
 	}

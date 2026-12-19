@@ -20,6 +20,9 @@ import (
 
 	"frametide/internal/auth"
 	countcache "frametide/internal/counter/cache"
+	"frametide/internal/feed"
+	"frametide/internal/feed/inbox"
+	feedpg "frametide/internal/feed/postgres"
 	"frametide/internal/httpapi"
 	"frametide/internal/httpapi/middleware"
 	"frametide/internal/interaction"
@@ -170,11 +173,17 @@ func run(lifetime context.Context, worker, project bool) error {
 	if err != nil {
 		return errors.New("invalid FT_FOLLOW_CACHE")
 	}
-	if _, err := pool.ExecContext(lifetime, "SELECT follower_id,avatar_id,committed FROM follows,profiles,like_progress LIMIT 0"); err != nil {
+	if _, err := pool.ExecContext(lifetime, "SELECT follower_id,avatar_id,committed,aggregate_id FROM follows,profiles,like_progress,outbox_events,feed_pull_authors LIMIT 0"); err != nil {
 		return errors.New("social tables unavailable; run make migrate")
 	}
 	store := socialpg.New(db)
-	relationships := &social.Service{Store: store, Stats: store, Limit: limit}
+	feedCfg, err := feedConfig()
+	if err != nil {
+		return err
+	}
+	boxes := inbox.Boxes{Client: cache, Config: feedCfg}
+	following := feed.NewReader(feedpg.New(db), boxes, feedCfg)
+	relationships := &social.Service{Store: store, Stats: store, Limit: limit, Inbox: boxes}
 	if enabled {
 		relationships.Cache = followcache.New(cache, store, metrics.Registry)
 	}
@@ -188,6 +197,7 @@ func run(lifetime context.Context, worker, project bool) error {
 		Likes:     interaction.Likes{DB: interactions, Online: state.State{Client: rdb}},
 		Reader:    interactions, Counts: countcache.Cache{Client: cache, DB: interactions},
 	}, videos, middleware.RequireSession(sessions, metrics))
+	httpapi.RegisterFeed(api, following, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterSocial(api, relationships, social.NewProfiles(store), middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterVideos(api, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterUploads(api, uploads, jobs, middleware.RequireSession(sessions, metrics))
