@@ -25,6 +25,7 @@ type Tx interface {
 	Bound(context.Context, int64) (bool, error)
 }
 type Store interface {
+	PlaybackSources(context.Context, []int64) ([]Item, error)
 	uow.UnitOfWork[Tx]
 	Query(context.Context, Filter) ([]Item, error)
 }

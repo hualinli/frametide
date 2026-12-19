@@ -52,17 +52,3 @@ func (s *Service) List(ctx context.Context, viewer int64, q Filter) ([]Item, err
 	}
 	return rows, nil
 }
-
-func (s *Service) Playback(ctx context.Context, viewer, id int64) (string, error) {
-	if id <= 0 {
-		return "", apperr.NotFound
-	}
-	rows, err := s.store.Query(ctx, Filter{ID: id, Limit: 1})
-	if err != nil {
-		return "", err
-	}
-	if len(rows) != 1 || !rows[0].CanPlay(viewer, rows[0].Source) {
-		return "", apperr.NotFound
-	}
-	return s.objects.GetURL(ctx, rows[0].Source)
-}

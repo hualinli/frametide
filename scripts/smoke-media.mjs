@@ -155,6 +155,11 @@ try {
   assert.equal((await following()).items[0].id, ready.video_id)
   assert.equal((await request('/feed/following', owner)).items.length, 0)
   const batch = async (token) => (await request('/interactions?ids=' + ready.video_id, token)).items[0]
+  const grants = (ids, token, status = 200) =>
+    request('/playback/grants', token, status, 'POST', { video_ids: ids })
+  await grants([], owner, 400)
+  await grants(Array(6).fill(ready.video_id), owner, 400)
+  assert.equal((await grants([ready.video_id, ready.video_id, '1'], null)).items.length, 1)
   const like = (on, key = randomUUID(), status = 200) =>
     request(video + '/like', other, status, on ? 'PUT' : 'DELETE', undefined, key)
   const authorLikes = async () =>
@@ -204,6 +209,8 @@ try {
   const play = await request(video + '/playback', null, 200, 'POST')
   assert.equal((await fetch(play.url, { headers: { Range: 'bytes=0-21' } })).status, 206)
   await visibility('private')
+  assert.equal((await grants([ready.video_id], other)).items.length, 0)
+  assert.equal((await grants([ready.video_id], owner)).items.length, 1)
   assert.equal((await following()).items.length, 0)
   await request(video + '/playback', other, 404, 'POST')
   await like(true, randomUUID(), 404)
@@ -245,6 +252,12 @@ try {
     assert.ok(hybrid, 'hybrid path never served the new publication')
     console.log('PASS Kafka delivery + hybrid path')
   }
+  const pair = await grants([ready.video_id, second.video_id], null)
+  assert.deepEqual(
+    pair.items.map((v) => v.video_id),
+    [ready.video_id, second.video_id],
+  )
+  assert.equal((await fetch(pair.items[1].url, { headers: { Range: 'bytes=0-31' } })).status, 206)
   const page1 = await following()
   assert.equal(page1.items[0].id, second.video_id)
   assert.ok(page1.next_cursor)
@@ -270,6 +283,7 @@ try {
   await request(video, owner, 200, 'DELETE', deletion)
   await request(video, owner, 200, 'DELETE', deletion)
   await request(video + '/playback', owner, 404, 'POST')
+  assert.equal((await grants([ready.video_id], owner)).items.length, 0)
   assert.equal(await authorLikes(), 0)
   assert.equal((await following()).items.length, 0)
   await like(false)

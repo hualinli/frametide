@@ -31,6 +31,7 @@ func RegisterVideos(h *server.Hertz, svc *video.Service, auth app.HandlerFunc) {
 	group.GET("/me/videos", auth, a.list(true))
 	group.GET("/videos/:id", optional, a.detail)
 	group.POST("/videos/:id/playback", optional, a.play)
+	group.POST("/playback/grants", optional, a.grants)
 	write := group.Group("/videos/:id", auth)
 	write.PATCH("", a.command("edit"))
 	write.POST("/publish", a.command("publish"))
@@ -205,4 +206,28 @@ func (a videoHandler) command(op string) app.HandlerFunc {
 		}
 		response.Success(c, 200, nil)
 	}
+}
+
+func (a videoHandler) grants(ctx context.Context, c *app.RequestContext) {
+	var in struct {
+		IDs []string `json:"video_ids"`
+	}
+	if !bindJSON(c, &in) {
+		return
+	}
+	ids := make([]int64, len(in.IDs))
+	for i, raw := range in.IDs {
+		id, e := strconv.ParseInt(raw, 10, 64)
+		if e != nil || id <= 0 {
+			response.Fail(c, apperr.InvalidPage)
+			return
+		}
+		ids[i] = id
+	}
+	items, err := a.svc.Grants(ctx, middleware.UserID(c), ids)
+	if err != nil {
+		response.Fail(c, err)
+		return
+	}
+	response.Success(c, 200, map[string]any{"items": items})
 }

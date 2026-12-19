@@ -59,3 +59,31 @@ func (s *Store) Query(ctx context.Context, q video.Filter) ([]video.Item, error)
 	}
 	return items, nil
 }
+
+// PlaybackSources reads the current authorization inputs and immutable media binding
+// in a single statement. Do not fetch descriptions, covers, or profile columns.
+func (s *Store) PlaybackSources(ctx context.Context, ids []int64) ([]video.Item, error) {
+	var rows []struct {
+		ID, AuthorID, SourceID, AssetID, OwnerID, TargetVideoID int64
+		Status                                                  video.Status
+		Visibility                                              video.Visibility
+		Moderation                                              video.Moderation
+		State                                                   media.State
+		Kind                                                    media.Kind
+		Bucket, ObjectKey                                       string
+	}
+	err := s.db.WithContext(ctx).Raw(`SELECT v.id,v.author_id,v.source_media_id AS source_id,v.status,v.visibility,v.moderation,
+ m.id AS asset_id,m.owner_id,m.target_video_id,m.kind,m.state,m.bucket,m.object_key
+ FROM videos v JOIN media_assets m ON m.id=v.source_media_id WHERE v.id IN ?`, ids).Scan(&rows).Error
+	if err != nil {
+		return nil, dbError(err)
+	}
+	out := make([]video.Item, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, video.Item{
+			Video:  video.Video{ID: r.ID, AuthorID: r.AuthorID, SourceID: r.SourceID, Status: r.Status, Visibility: r.Visibility, Moderation: r.Moderation},
+			Source: media.Asset{Upload: media.Upload{ID: r.AssetID, OwnerID: r.OwnerID, TargetVideoID: r.TargetVideoID, Kind: r.Kind, Bucket: r.Bucket, ObjectKey: r.ObjectKey}, State: r.State},
+		})
+	}
+	return out, nil
+}
