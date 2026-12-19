@@ -1,6 +1,6 @@
-.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke media-up worker interaction-worker
+.PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke media-up worker interaction-worker feed-up relay feed-worker
 
-dev: migrate media-up
+dev: migrate media-up feed-up
 	@./scripts/dev.sh
 
 init: .env
@@ -60,3 +60,14 @@ worker: init
 
 interaction-worker: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/interaction-worker
+
+feed-up: kafka
+	@docker compose --profile kafka exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+		--bootstrap-server kafka:29092 --create --if-not-exists --topic frametide.video.public \
+		--partitions 3 --replication-factor 1
+
+relay: init
+	@set -a; . ./.env; set +a; exec go run ./cmd/relay
+
+feed-worker: init
+	@set -a; . ./.env; set +a; exec go run ./cmd/feed-worker
