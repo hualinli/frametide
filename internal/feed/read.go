@@ -22,15 +22,21 @@ type Reader struct {
 	boxes  Inbox
 	cfg    Config
 	builds chan struct{}
+	// Observe is set at startup; labels are bounded and never contain user IDs.
+	Observe func(string)
 }
 
 func NewReader(db Timeline, boxes Inbox, cfg Config) *Reader {
-	return &Reader{db, boxes, cfg, make(chan struct{}, 4)}
+	return &Reader{db: db, boxes: boxes, cfg: cfg, builds: make(chan struct{}, 4)}
 }
 
 // Each page has a single exclusive bound. Rows older than the last returned
 // entry are fetched again, never skipped because one source prefetched them.
 func (r *Reader) Page(ctx context.Context, user int64, cur Position, n int) ([]Position, error) {
+	path := "pull"
+	if r.Observe != nil {
+		defer func() { r.Observe(path) }()
+	}
 	count, err := r.db.Following(ctx, user)
 	if err != nil || count == 0 {
 		return nil, err
@@ -50,8 +56,17 @@ func (r *Reader) Page(ctx context.Context, user int64, cur Position, n int) ([]P
 			return nil, e
 		}
 		if len(merged) == n && !merged[n-1].Before(rows[len(rows)-1]) {
+			path = "hybrid"
 			return merged, nil
 		}
+	}
+	switch {
+	case e != nil:
+		path = "cache_error"
+	case !ready:
+		path = "cold"
+	default:
+		path = "coverage"
 	}
 	if e == nil && !ready {
 		r.warm(user)

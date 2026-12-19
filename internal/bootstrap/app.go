@@ -192,6 +192,7 @@ func run(lifetime context.Context, worker, project bool) error {
 	observe, stopObserve := context.WithCancel(lifetime)
 	defer stopObserve()
 	state.State{Client: rdb}.Observe(observe, interactions, metrics.Registry)
+	following.Observe = metrics.WatchFeed(observe, pool)
 	httpapi.RegisterInteractions(api, interaction.Service{
 		Favorites: interaction.Favorites{DB: interactions, IDs: ids},
 		Likes:     interaction.Likes{DB: interactions, Online: state.State{Client: rdb}},

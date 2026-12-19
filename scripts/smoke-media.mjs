@@ -229,6 +229,22 @@ try {
     version: nextDraft.version,
     visibility: 'public',
   })
+  // In a fresh test stack set SMALL=1, WINDOW=2 and supply the diagnostics URL.
+  // A correct fallback alone must not hide a broken Kafka -> inbox path.
+  if (process.env.FT_TEST_METRICS_URL) {
+    let hybrid = false
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await following()
+      const stats = await (await fetch(process.env.FT_TEST_METRICS_URL)).text()
+      if (/frametide_following_reads_total\{path="hybrid"\} [1-9]/.test(stats)) {
+        hybrid = true
+        break
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    assert.ok(hybrid, 'hybrid path never served the new publication')
+    console.log('PASS Kafka delivery + hybrid path')
+  }
   const page1 = await following()
   assert.equal(page1.items[0].id, second.video_id)
   assert.ok(page1.next_cursor)
