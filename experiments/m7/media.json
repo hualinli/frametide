@@ -1,0 +1,116 @@
+{
+  "tail": {
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "time_base": "1/15360",
+          "start_time": "0.000000",
+          "duration": "18.000000",
+          "nb_frames": "540"
+        },
+        {
+          "index": 1,
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 1,
+          "time_base": "1/48000",
+          "start_time": "0.000000",
+          "duration": "18.000000",
+          "nb_frames": "845"
+        }
+      ],
+      "format": {
+        "duration": "18.000000",
+        "size": "5653737",
+        "bit_rate": "2512772"
+      }
+    },
+    "boxes": [
+      [
+        "ftyp",
+        0,
+        32
+      ],
+      [
+        "free",
+        32,
+        8
+      ],
+      [
+        "mdat",
+        40,
+        5633031
+      ],
+      [
+        "moov",
+        5633071,
+        20666
+      ]
+    ],
+    "hash": "0,v,SHA256=5dbf85c9137e4d1adc39a957543f7a39162264eeb5153bc8042c250a78435c60\n1,a,SHA256=e00da048de2f3b691ba63617e537dff142c90f7f3761c373c997754431f52b74\n",
+    "timing": "da923658cb2e7efe07427ce36615e89fd7af57e2eb5e81092d434012bcc5c29d  -\n"
+  },
+  "fast": {
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "time_base": "1/15360",
+          "start_time": "0.000000",
+          "duration": "18.000000",
+          "nb_frames": "540"
+        },
+        {
+          "index": 1,
+          "codec_name": "aac",
+          "sample_rate": "48000",
+          "channels": 1,
+          "time_base": "1/48000",
+          "start_time": "0.000000",
+          "duration": "18.000000",
+          "nb_frames": "845"
+        }
+      ],
+      "format": {
+        "duration": "18.000000",
+        "size": "5653737",
+        "bit_rate": "2512772"
+      }
+    },
+    "boxes": [
+      [
+        "ftyp",
+        0,
+        32
+      ],
+      [
+        "moov",
+        32,
+        20666
+      ],
+      [
+        "free",
+        20698,
+        8
+      ],
+      [
+        "mdat",
+        20706,
+        5633031
+      ]
+    ],
+    "hash": "0,v,SHA256=5dbf85c9137e4d1adc39a957543f7a39162264eeb5153bc8042c250a78435c60\n1,a,SHA256=e00da048de2f3b691ba63617e537dff142c90f7f3761c373c997754431f52b74\n",
+    "timing": "da923658cb2e7efe07427ce36615e89fd7af57e2eb5e81092d434012bcc5c29d  -\n"
+  }
+}

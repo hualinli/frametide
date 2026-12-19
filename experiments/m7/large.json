@@ -1,0 +1,16 @@
+[
+  {
+    "disk": "512m",
+    "mem": "768m",
+    "exit": 228,
+    "stdout": "296935400 in.mp4\nstream,h264,30/1\nstream,aac,0/0\nformat,18.000000,131971288\n239935488 out.mp4\n",
+    "stderr": "[aost#0:1/copy @ 0xaaaac0bfb430] Error submitting a packet to the muxer: No space left on device\n    Last message repeated 1 times\n[out#0/mp4 @ 0xaaaac0aff7f0] Error muxing a packet\n[out#0/mp4 @ 0xaaaac0aff7f0] Task finished with error code: -28 (No space left on device)\n[out#0/mp4 @ 0xaaaac0aff7f0] Terminating thread with return code -28 (No space left on device)\n[out#0/mp4 @ 0xaaaac0aff7f0] Error writing trailer: No space left on device\n[out#0/mp4 @ 0xaaaac0aff7f0] Error closing file: No space left on device\n"
+  },
+  {
+    "disk": "1100m",
+    "mem": "1500m",
+    "exit": 0,
+    "stdout": "296935400 in.mp4\nstream,h264,30/1\nstream,aac,0/0\nformat,18.000000,131971288\n296935400 out.mp4\n0,v,SHA256=d1f9c14f07d2d6e33f314324de48829c5c73701065cfcd21077a373536b74608\n1,a,SHA256=e00da048de2f3b691ba63617e537dff142c90f7f3761c373c997754431f52b74\n0,v,SHA256=d1f9c14f07d2d6e33f314324de48829c5c73701065cfcd21077a373536b74608\n1,a,SHA256=e00da048de2f3b691ba63617e537dff142c90f7f3761c373c997754431f52b74\n",
+    "stderr": ""
+  }
+]

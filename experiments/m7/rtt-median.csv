@@ -1,0 +1,5 @@
+clients,mode,width,ops_s,p50_ms,p95_ms,p99_ms,sql_per_op,http_per_op,process_cpu_ms_per_op,pool_wait_ms_per_op
+8,split,2,43.0,186.489,194.757,198.943,7.47,3.0,6.8086,0.0
+8,parallel,2,89.0,89.157,94.297,94.327,7.0,1.0,2.8173,0.0
+8,feed_then_batch,2,44.0,183.264,184.445,185.479,8.0,2.0,5.2583,0.0
+8,inline,2,84.0,96.718,97.7,97.77,7.0,1.0,4.375,0.0

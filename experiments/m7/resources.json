@@ -1,0 +1,52 @@
+[
+  {
+    "n": 0,
+    "documents": 1,
+    "nodes": 596,
+    "jsEventListeners": 1,
+    "videos": 3,
+    "bound": 0,
+    "playing": 0,
+    "heap": 780284
+  },
+  {
+    "n": 100,
+    "documents": 1,
+    "nodes": 596,
+    "jsEventListeners": 2,
+    "videos": 3,
+    "bound": 3,
+    "playing": 0,
+    "heap": 802144
+  },
+  {
+    "n": 500,
+    "documents": 1,
+    "nodes": 596,
+    "jsEventListeners": 2,
+    "videos": 3,
+    "bound": 3,
+    "playing": 0,
+    "heap": 825292
+  },
+  {
+    "n": 1000,
+    "documents": 1,
+    "nodes": 596,
+    "jsEventListeners": 2,
+    "videos": 3,
+    "bound": 3,
+    "playing": 0,
+    "heap": 827876
+  },
+  {
+    "n": "destroy",
+    "documents": 1,
+    "nodes": 152,
+    "jsEventListeners": 1,
+    "videos": 0,
+    "bound": 0,
+    "playing": 0,
+    "heap": 827548
+  }
+]

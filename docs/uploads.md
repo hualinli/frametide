@@ -10,6 +10,10 @@
 - 投稿使用单文件 PUT，暂不支持断点续传和转码。[作品管理和播放](api.md#作品与播放)通过作品 ID 操作。取消上传不能删除已完成的草稿。
 - 本地运行需要可访问 Docker 的主机。每次校验启动一个断网、限制 CPU 和内存的 ffprobe 容器，临时文件写入内存盘。校验结束容器自动清理。镜像摘要见 [image.txt](../internal/platform/probe/image.txt)。这种方式优先隔离和本地复现，容器启动及完整文件传输都有成本。
 
+## 开发机是否要安装 FFmpeg
+
+无需在宿主机安装 ffmpeg 或 ffprobe。当前 [探测和截帧实现](../internal/platform/probe/probe.go) 调用 Docker 内的二进制。`make dev` 通过 `media-up` 检查并按需拉取[固定镜像](../internal/platform/probe/image.txt)。已有镜像时直接复用。生产若沿用同一实现，运行媒体 Worker 的节点也需要 Docker 和该镜像，仅安装系统二进制不会改变调用方式。
+
 ## 调用顺序
 
 以下路由都在 `/api/v1/media` 下，需要用户 Bearer 凭证。ID 一律使用十进制字符串。普通响应读取 `data`。未授权访问其他用户的素材返回 404。

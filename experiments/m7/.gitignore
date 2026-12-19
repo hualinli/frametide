@@ -1,0 +1,6 @@
+.config
+.lab/
+node_modules/
+package*.json
+__pycache__/
+*.log
