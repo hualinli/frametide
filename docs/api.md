@@ -137,3 +137,11 @@ user 和列表 items 中每个人包含 id、username、nickname、bio、avatar_
 `GET /api/v1/feed/following?limit=20&cursor=...` 要求 Bearer Session。首次请求省略 cursor，limit 范围为 1–50。统一响应的 data 含 items、has_more、next_cursor。每条数据沿用 GET /videos 的卡片结构，个人互动和关系复用批量接口。未登录返回 401，非法游标或页大小返回 400 / 16005。使用服务端给出的 next_cursor，不根据页面长度自行计算。页面在权限复核时可能变短。
 
 时间线按首次公开时刻和 ID 严格倒序。发起新请求时，已取消的关注、私密、下架和删除的作品不可见。翻页期间不冻结关注关系，较新的发布、刚关注的历史以及迟到的异步投递可在刷新后补齐。客户端取关成功后清空旧列表并从第一页加载。播放仍需单独请求授权。
+
+## M7 聚合与播放授权
+
+- GET `/api/v1/feed/latest` 允许游客访问，GET `/api/v1/feed/following` 仍需登录。均沿用 M6 的游标和 limit。返回作品按候选顺序排列，首屏最多前两条带 playback（video_id、url、expires_at），续页不附带凭证。author 可附 nickname、avatar_url。relationship 和 interaction 分别承载 M4、M5 的关系与互动字段。可选数据获取失败时对应项为 null，不能解读为确定未关注或未点赞。
+- POST `/api/v1/playback/grants` 使用 JSON 请求体，例如 `{"video_ids":["123","456"]}`。一次 1–5 个十进制正整数字符串，重复 ID 只返回第一次。响应 data.items 按输入顺序包含 video_id、url、expires_at，省略无权或不存在的作品。全部不可访问时返回空数组。非法数量或 ID 返回 400 / 16005。登录用户可申请本人正常草稿或私密作品，匿名仅可申请正常公开作品。携带无效令牌返回 401。单条播放接口保持兼容。
+- 上传就绪与作品响应增加 bitrate_bps，按最终文件实际字节数和时长计算平均总码率，含容器开销。原上传 size 保持申报值。Fast Start 不改变原始播放权限和签名有效期。界面保留卡片和详情页原有接口。
+
+复现命令与原型口径见 [M7 实验](../experiments/m7/README.md)。接口验收可按 M5 说明运行 scripts/smoke-media.mjs，测试需同时启动媒体、互动、Relay 和 Feed Worker。

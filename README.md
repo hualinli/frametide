@@ -1,6 +1,6 @@
 # FrameTide · 帧潮
 
-已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)、[关注流与通用事件投递](docs/m6.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)、[关注流与通用事件投递](docs/m6.md)、[沉浸式播放和 Fast Start](docs/m7.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
 
 ## 本地启动
 
@@ -29,6 +29,12 @@ npm run dev
 登录后进入创作中心，选择 MP4 上传，校验成功后点击「编辑发布」。默认私密，选「公开」后发布即可在发现页看到卡片。进入「我的作品」管理草稿和发布记录。点击右上角头像进入账号管理。默认允许的上传来源为 `http://127.0.0.1:5173`。浏览器请使用页面给出的 127.0.0.1 地址。
 
 如果 8080 已被占用，在项目根目录执行 `FT_ADDR=127.0.0.1:18080 make dev`，再在 web 目录执行 `FT_API_URL=http://127.0.0.1:18080 npm run dev`。其他容器端口和联调方法见[上传说明](docs/uploads.md)。
+
+### 短视频播放
+
+根路径和 [短视频](http://127.0.0.1:5173/#shorts) 提供沉浸式最新与关注流，右上角网格图标进入[卡片列表](http://127.0.0.1:5173/#home)。上下滑动或用方向键切换，空格暂停或恢复，M 切换声音。双击点赞，长按临时两倍速。用户切到其他页面时暂停。点「最新」浏览按首次公开时间排序的作品，尚未接入个性化排序。
+
+开发机只需能运行 Docker。媒体探测、Fast Start 和自动截帧均使用项目固定镜像，无需在宿主机安装 ffmpeg 或 ffprobe。M7 不新增数据库迁移，已有作品不自动重封装。详见 [M7 决策与实验](docs/m7.md)。
 
 ### 主页与关注
 
