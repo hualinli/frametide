@@ -229,11 +229,6 @@ try {
     version: nextDraft.version,
     visibility: 'public',
   })
-  if (process.env.FT_CHECK_FANOUT) {
-    const viewer = (await request('/users/me', other)).user.id
-    console.log('inbox-check', viewer, second.video_id)
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-  }
   const page1 = await following()
   assert.equal(page1.items[0].id, second.video_id)
   assert.ok(page1.next_cursor)

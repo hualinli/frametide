@@ -13,6 +13,7 @@ import (
 	feedpg "frametide/internal/feed/postgres"
 	"frametide/internal/outbox"
 	"frametide/internal/video"
+	"gorm.io/gorm"
 )
 
 type candidates struct {
@@ -32,11 +33,15 @@ func (c *candidates) Read(_ context.Context, _ int64, p feed.Position, n int) ([
 func (c *candidates) Begin(context.Context, int64) (string, error)                 { return "", nil }
 func (c *candidates) Finish(context.Context, int64, string, []feed.Position) error { return nil }
 
-func TestFollowing(t *testing.T) {
-	db := interactionDB(t)
+func migrateFeed(t *testing.T, db *gorm.DB) {
+	t.Helper()
 	b, err := os.ReadFile("../db/migrations/000007_following.up.sql")
 	ok(t, err)
 	ok(t, db.Exec(string(b)).Error)
+}
+func TestFollowing(t *testing.T) {
+	db := interactionDB(t)
+	migrateFeed(t, db)
 	ctx := t.Context()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	ok(t, db.Exec("INSERT INTO follows VALUES(2,1,?),(2,3,?),(2,4,?)", now, now, now).Error)
@@ -49,6 +54,7 @@ func TestFollowing(t *testing.T) {
 	cfg.Small = 1
 	cfg.Window = 8
 	box := &candidates{}
+	var err error
 	box.rows, err = store.Snapshot(ctx, 2, 48)
 	ok(t, err)
 	reader := feed.NewReader(store, box, cfg)
