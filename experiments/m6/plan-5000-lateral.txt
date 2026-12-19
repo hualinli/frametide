@@ -1,0 +1,26 @@
+Limit  (cost=16451.99..16452.04 rows=20 width=16) (actual rows=20.00 loops=1)
+  Buffers: shared hit=15506
+  ->  Sort  (cost=16451.99..16701.99 rows=100000 width=16) (actual rows=20.00 loops=1)
+        Sort Key: videos.ts DESC, videos.id DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=15506
+        ->  Nested Loop  (cost=0.43..13791.02 rows=100000 width=16) (actual rows=100000.00 loops=1)
+              Buffers: shared hit=15506
+              ->  Seq Scan on follows f  (cost=0.00..110.38 rows=5000 width=8) (actual rows=5000.00 loops=1)
+                    Filter: (viewer = '5000'::bigint)
+                    Rows Removed by Filter: 1110
+                    Buffers: shared hit=34
+              ->  Memoize  (cost=0.43..2.83 rows=20 width=16) (actual rows=20.00 loops=5000)
+                    Cache Key: f.author
+                    Cache Mode: binary
+                    Hits: 0  Misses: 5000  Evictions: 0  Overflows: 0  Memory Usage: 5040kB
+                    Buffers: shared hit=15472
+                    ->  Limit  (cost=0.42..2.83 rows=20 width=16) (actual rows=20.00 loops=5000)
+                          Buffers: shared hit=15472
+                          ->  Index Only Scan using per_author on videos  (cost=0.42..5.23 rows=40 width=16) (actual rows=20.00 loops=5000)
+                                Index Cond: ((author = f.author) AND (ROW(ts, id) < ROW('1152921504606846976'::bigint, '2305843009213693952'::bigint)))
+                                Heap Fetches: 0
+                                Index Searches: 5000
+                                Buffers: shared hit=15472
+Planning Time: 0.062 ms
+Execution Time: 20.762 ms

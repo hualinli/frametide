@@ -1,0 +1,9 @@
+capacity,encoding,avg_bytes,median_ms,p95_ms,duplicates_ms
+100,listpack,4552,25.56,45.96,22.24
+120,listpack,5452,24.71,25.61,22.01
+126,listpack,5722,24.43,26.23,21.26
+127,skiplist,15778,21.66,23.02,19.72
+128,skiplist,15883,22.03,24.41,20.32
+200,skiplist,23187,20.65,21.51,19.25
+500,skiplist,55675,21.57,23.06,19.58
+1000,skiplist,110406,22.62,22.85,19.05

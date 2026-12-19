@@ -1,0 +1,6 @@
+PASS cold pull, no creation on push, delayed snapshot merged with live push, duplicate delivery, bounded length
+PASS 611/611 across 31 pages, tied timestamps, inbox boundary fallback, zero duplicates
+COUNTEREXAMPLE delayed delivery: full 20 items yet latest item missing
+PASS late stale candidate filtered after delete/unfollow, visibility recheck; new follow requires refill
+PASS stale generation rejected, push to pull overlap dedup; pull to push needs rebuild
+PASS private at delivery retains candidate, re-publication and expiration fallback

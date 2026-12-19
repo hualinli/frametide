@@ -1,0 +1,20 @@
+Limit  (cost=0.72..405.99 rows=20 width=16) (actual rows=20.00 loops=1)
+  Buffers: shared hit=32320
+  ->  Nested Loop  (cost=0.72..91024.16 rows=4492 width=16) (actual rows=20.00 loops=1)
+        Buffers: shared hit=32320
+        ->  Index Scan using latest on videos v  (cost=0.43..56117.88 rows=1099890 width=24) (actual rows=104285.00 loops=1)
+              Index Cond: (ROW(ts, id) < ROW('1152921504606846976'::bigint, '2305843009213693952'::bigint))
+              Index Searches: 1
+              Buffers: shared hit=15461
+        ->  Memoize  (cost=0.29..0.31 rows=1 width=8) (actual rows=0.00 loops=104285)
+              Cache Key: v.author
+              Cache Mode: logical
+              Hits: 95856  Misses: 8429  Evictions: 0  Overflows: 0  Memory Usage: 594kB
+              Buffers: shared hit=16859
+              ->  Index Only Scan using follows_pkey on follows f  (cost=0.28..0.30 rows=1 width=8) (actual rows=0.00 loops=8429)
+                    Index Cond: ((viewer = '100'::bigint) AND (author = v.author))
+                    Heap Fetches: 0
+                    Index Searches: 8429
+                    Buffers: shared hit=16859
+Planning Time: 0.079 ms
+Execution Time: 16.792 ms

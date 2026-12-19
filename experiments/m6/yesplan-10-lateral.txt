@@ -1,0 +1,22 @@
+Limit  (cost=37.83..37.88 rows=20 width=16) (actual rows=20.00 loops=1)
+  Buffers: shared hit=35
+  ->  Sort  (cost=37.83..38.33 rows=200 width=16) (actual rows=20.00 loops=1)
+        Sort Key: videos.ts DESC, videos.id DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=35
+        ->  Nested Loop  (cost=0.71..32.51 rows=200 width=16) (actual rows=200.00 loops=1)
+              Buffers: shared hit=35
+              ->  Index Only Scan using follows_pkey on follows f  (cost=0.28..4.46 rows=10 width=8) (actual rows=10.00 loops=1)
+                    Index Cond: (viewer = '10'::bigint)
+                    Heap Fetches: 0
+                    Index Searches: 1
+                    Buffers: shared hit=3
+              ->  Limit  (cost=0.43..2.61 rows=20 width=16) (actual rows=20.00 loops=10)
+                    Buffers: shared hit=32
+                    ->  Index Only Scan using per_author on videos  (cost=0.43..5.33 rows=45 width=16) (actual rows=20.00 loops=10)
+                          Index Cond: ((author = f.author) AND (ROW(ts, id) < ROW('1152921504606846976'::bigint, '2305843009213693952'::bigint)))
+                          Heap Fetches: 0
+                          Index Searches: 10
+                          Buffers: shared hit=32
+Planning Time: 0.030 ms
+Execution Time: 0.044 ms

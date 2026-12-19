@@ -1,0 +1,5 @@
+strategy,profile,events,fans,active,relay_batches,p50_ms,p95_ms,p99_ms,last_ms
+poll,normal,50,10000,1000,50,59.54,82.04,83.29,46.15
+poll,burst,50,10000,1000,2,569.14,1095.28,1137.19,1137.19
+notify,normal,50,10000,1000,50,29.68,33.20,34.42,29.50
+notify,burst,50,10000,1000,49,504.38,946.26,992.37,992.37
