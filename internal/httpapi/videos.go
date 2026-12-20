@@ -42,7 +42,7 @@ func RegisterVideos(h *server.Hertz, svc *video.Service, auth app.HandlerFunc) {
 }
 
 func describeVideo(r video.Item) map[string]any {
-	d := map[string]any{"id": strconv.FormatInt(r.ID, 10), "author": userDTO{ID: r.AuthorID, Username: r.Username}, "status": r.Status, "version": r.Version, "visibility": r.Visibility, "moderation": r.Moderation, "title": r.Title, "description": r.Description, "cover_url": r.CoverURL, "custom_cover": r.CoverID != 0, "generated_cover": r.GeneratedID != 0, "width": r.Source.Width, "height": r.Source.Height, "duration_ms": r.Source.DurationMS, "bitrate_bps": r.Source.Bitrate(), "updated_at": r.UpdatedAt}
+	d := map[string]any{"view_count": r.Views, "id": strconv.FormatInt(r.ID, 10), "author": userDTO{ID: r.AuthorID, Username: r.Username}, "status": r.Status, "version": r.Version, "visibility": r.Visibility, "moderation": r.Moderation, "title": r.Title, "description": r.Description, "cover_url": r.CoverURL, "custom_cover": r.CoverID != 0, "generated_cover": r.GeneratedID != 0, "width": r.Source.Width, "height": r.Source.Height, "duration_ms": r.Source.DurationMS, "bitrate_bps": r.Source.Bitrate(), "updated_at": r.UpdatedAt}
 	if !r.PublishedAt.IsZero() {
 		d["published_at"] = r.PublishedAt
 	}

@@ -159,6 +159,63 @@ try {
   assert.equal((await following()).items[0].id, ready.video_id)
   assert.equal((await request('/feed/following', owner)).items.length, 0)
   const batch = async (token) => (await request('/interactions?ids=' + ready.video_id, token)).items[0]
+  const now = Date.now()
+  const event = {
+    session_id: randomUUID(),
+    video_id: ready.video_id,
+    source: 'latest',
+    started_ms: now - 9600,
+    observed_ms: now - 4900,
+    seq: 2,
+    position_ms: 700,
+    watched_ms: 2400,
+    first_frame_ms: 100,
+    completions: 0,
+    replays: 0,
+    finished: false,
+  }
+  const send = (samples, token = other, status = 202) =>
+    request('/playback/events', token, status, 'POST', { samples })
+  const history = () => request('/me/history', other)
+  const analytics = () => request(video + '/analytics', owner)
+  await request('/me/history', null, 401)
+  await request(video + '/analytics', other, 404)
+  await send([{ ...event, watched_ms: 99999 }], other, 400)
+  await send([], other, 400)
+  assert.equal((await get()).view_count, 0)
+  assert.equal((await send([event, event])).accepted, 2)
+  const final = {
+    ...event,
+    seq: 3,
+    observed_ms: now,
+    position_ms: 300,
+    watched_ms: 5200,
+    completions: 1,
+    replays: 1,
+    finished: true,
+  }
+  await send([final, event])
+  const guest = { ...event, session_id: randomUUID(), finished: true }
+  await send([guest, { ...guest, session_id: randomUUID(), watched_ms: 200 }], null)
+  for (let tries = 0; tries < 80; tries++) {
+    const a = await analytics()
+    if (a.items.reduce((n, x) => n + x.impressions, 0) === 3 && a.items.some((x) => x.replays === 1))
+      break
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  assert.equal((await get()).view_count, 2)
+  assert.equal((await history()).items[0].position_ms, 300)
+  assert.equal((await request('/me/history', owner)).items.length, 0)
+  const window = (await analytics()).items
+  assert.equal(
+    window.reduce((n, x) => n + x.skips, 0),
+    1,
+  )
+  assert.equal(
+    window.reduce((n, x) => n + x.watched_ms, 0),
+    7800,
+  )
+  console.log('PASS: watch retries, guest views, skip, history, creator metrics')
   const grants = (ids, token, status = 200) =>
     request('/playback/grants', token, status, 'POST', { video_ids: ids })
   await grants([], owner, 400)
@@ -213,6 +270,8 @@ try {
   const play = await request(video + '/playback', null, 200, 'POST')
   assert.equal((await fetch(play.url, { headers: { Range: 'bytes=0-21' } })).status, 206)
   await visibility('private')
+  assert.equal((await history()).items.length, 0)
+  assert.equal((await send([event])).accepted, 0)
   assert.equal((await grants([ready.video_id], other)).items.length, 0)
   assert.equal((await grants([ready.video_id], owner)).items.length, 1)
   assert.equal((await following()).items.length, 0)

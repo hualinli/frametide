@@ -10,6 +10,7 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 var (
+	InvalidWatch     = &Error{18001, "播放会话、进度或事件时间不正确。"}
 	InvalidFolder    = &Error{17001, "请检查收藏夹归属、重名或名称长度（1–50 字）。"}
 	InvalidOperation = &Error{17002, "请使用有效且唯一的操作标识。"}
 	LikeBusy         = &Error{17003, "点赞状态正在同步，请稍后重试。"}

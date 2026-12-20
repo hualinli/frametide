@@ -42,6 +42,8 @@ import (
 	userpg "frametide/internal/user/postgres"
 	"frametide/internal/video"
 	videopg "frametide/internal/video/postgres"
+	"frametide/internal/watch"
+	watchpg "frametide/internal/watch/postgres"
 )
 
 func env(key, fallback string) string {
@@ -187,7 +189,16 @@ func run(lifetime context.Context, worker, project bool) error {
 	if enabled {
 		relationships.Cache = followcache.New(cache, store, metrics.Registry)
 	}
+	if _, err := pool.ExecContext(lifetime, "SELECT views FROM video_view_counts LIMIT 0"); err != nil {
+		return errors.New("watch tables unavailable; run make migrate")
+	}
+	producer, err := watchProducer()
+	if err != nil {
+		return err
+	}
+	defer producer.Close()
 	api := httpapi.New(addr, users, sessions, metrics)
+	httpapi.RegisterWatch(api, watch.Service{DB: watchpg.New(db), Sink: watch.Kafka{Client: producer}}, videos, middleware.RequireSession(sessions, metrics), metrics.Registry)
 	interactions := interactionpg.New(db)
 	observe, stopObserve := context.WithCancel(lifetime)
 	defer stopObserve()

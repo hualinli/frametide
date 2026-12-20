@@ -10,7 +10,7 @@ import (
 
 // Bound the read cost to two queries per page, independent of the card count.
 func (s *Store) Query(ctx context.Context, q video.Filter) ([]video.Item, error) {
-	db := s.db.WithContext(ctx).Table("videos AS v").Select("v.*, u.username").Joins("JOIN users u ON u.id=v.author_id").Where("v.status <> 'deleted'")
+	db := s.db.WithContext(ctx).Table("videos AS v").Select("v.*, u.username, COALESCE(vc.views,0) AS views").Joins("LEFT JOIN video_view_counts vc ON vc.video_id=v.id").Joins("JOIN users u ON u.id=v.author_id").Where("v.status <> 'deleted'")
 	sort := "v.first_public_at"
 	if q.ID > 0 {
 		db = db.Where("v.id=?", q.ID)
@@ -42,7 +42,7 @@ func (s *Store) Query(ctx context.Context, q video.Filter) ([]video.Item, error)
 	ids := make([]int64, 0, len(rows)*2)
 	for i, r := range rows {
 		v := r.model()
-		items[i] = video.Item{Video: v, Username: r.Username}
+		items[i] = video.Item{Video: v, Username: r.Username, Views: r.Views}
 		ids = append(ids, v.SourceID, v.ActiveCover())
 	}
 	assets, err := assetpg.Assets(s.db.WithContext(ctx), ids)

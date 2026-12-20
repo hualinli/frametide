@@ -18,6 +18,7 @@ type Filter struct {
 	Mine                   bool
 }
 type Item struct {
+	Views    int64
 	Playback *Grant
 	Video
 	Username      string
