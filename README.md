@@ -1,6 +1,6 @@
 # FrameTide · 帧潮
 
-已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)、[关注流与通用事件投递](docs/m6.md)、[沉浸式播放和 Fast Start](docs/m7.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)、[关注流与通用事件投递](docs/m6.md)、[沉浸式播放和 Fast Start](docs/m7.md)、[播放统计与观看历史](docs/m8.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
 
 ## 本地启动
 
@@ -10,7 +10,7 @@
 make dev
 ```
 
-首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务和首次公开发布主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz、`media-worker`、`interaction-worker`、`relay` 和 `feed-worker` 五个进程。API 和媒体 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
+首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务、首次公开发布及观看行为主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz、`media-worker`、`interaction-worker`、`relay`、`feed-worker` 和 `watch-worker` 六个进程。API 和媒体 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
 
 ### 打开前端
 
@@ -35,6 +35,12 @@ npm run dev
 根路径和 [短视频](http://127.0.0.1:5173/#shorts) 提供沉浸式最新与关注流，右上角网格图标进入[卡片列表](http://127.0.0.1:5173/#home)。上下滑动或用方向键切换，空格暂停或恢复，M 切换声音。双击点赞，长按临时两倍速。用户切到其他页面时暂停。点「最新」浏览按首次公开时间排序的作品，尚未接入个性化排序。
 
 开发机只需能运行 Docker。媒体探测、Fast Start 和自动截帧均使用项目固定镜像，无需在宿主机安装 ffmpeg 或 ffprobe。M7 不新增数据库迁移，已有作品不自动重封装。详见 [M7 决策与实验](docs/m7.md)。
+
+### 播放统计与观看历史
+
+从 M7 升级时停止旧进程，使用 `make dev` 应用 000008 并准备 Kafka 主题。首次上线从零开始记录，不回填既往播放量。登录后打开卡片页的「我的记录 → 观看历史」查看最近播放的位置，点击作品可续播。在「我的作品」中进入已发布作品的管理页，查看近 60 分钟播放分析。
+
+默认开发启动流程会启动播放统计 Worker，独立调试使用 `make watch-up` 和 `make watch-worker`。详见 [M8 口径与故障边界](docs/m8.md)、[批量重放实验](experiments/m8/README.md)和[接口](docs/api.md#m8-播放行为与历史)。
 
 ### 主页与关注
 

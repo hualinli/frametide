@@ -94,6 +94,7 @@ API 的目标是及时响应。事件转发受下游速度影响，Feed 分发�
 | --- | --- | --- |
 | API | `cmd/api` | 在线鉴权、业务操作和查询不等待分发完成 |
 | 事件投递 | `cmd/relay` | 批量投递首次公开事件到 Kafka，按 ACK 删除待发记录 |
+| 观看聚合 | `cmd/watch-worker` | 消费 Kafka 观看快照，同事务推进会话、历史和统计，提交后确认 offset |
 | 互动持久化 | `cmd/interaction-worker` | 按数据库吞吐调节批次和并行度 |
 | Feed 分发 | `cmd/feed-worker` | 单独限制高粉丝作者带来的写放大 |
 | 通知 | `cmd/notification-worker` | 独立消费与去重，通知延迟不阻塞点赞 |

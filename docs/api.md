@@ -145,3 +145,32 @@ user 和列表 items 中每个人包含 id、username、nickname、bio、avatar_
 - 上传就绪与作品响应增加 bitrate_bps，按最终文件实际字节数和时长计算平均总码率，含容器开销。原上传 size 保持申报值。Fast Start 不改变原始播放权限和签名有效期。界面保留卡片和详情页原有接口。
 
 复现命令与原型口径见 [M7 实验](../experiments/m7/README.md)。接口验收可按 M5 说明运行 scripts/smoke-media.mjs，测试需同时启动媒体、互动、Relay 和 Feed Worker。
+
+## M8 播放行为与历史
+
+`POST /api/v1/playback/events` 支持游客和 Bearer。以 JSON 提交 1–32 条快照，沿用 16 KiB 请求体限制。以下时间戳仅作结构示例，真实上报使用当前时间。
+
+```json
+{
+  "samples": [{
+    "session_id": "7f4292a0-fe21-496c-9d3f-c6e588ae6e07",
+    "video_id": "127665523172311040",
+    "source": "latest",
+    "started_ms": 1797600000000,
+    "observed_ms": 1797600003000,
+    "seq": 2,
+    "position_ms": 2450,
+    "watched_ms": 2400,
+    "first_frame_ms": 150,
+    "completions": 0,
+    "replays": 0,
+    "finished": false
+  }]
+}
+```
+
+- session_id 为一次观看的非零 UUID，重试复用同一序号和内容，后续观测增加 seq。video_id 是十进制字符串。source 可取 latest、following、detail，following 需要身份。不得提交用户 ID、有效播放标志或视频时长。
+- started_ms 和 observed_ms 使用 Unix 毫秒。开始不能早于 24 小时前，观测不能超前服务器 30 秒。first_frame_ms 是自激活至首次出帧的耗时，尚未出帧时为 null。position_ms 是当前位置，watched_ms 是累计可见观看时长。completions、replays 是累计次数。finished 表示离开，之后本会话不再推进。
+- HTTP 202 的 data.accepted 为已交付 Kafka 的快照条数，可能包含重复项。无权限或已不可见作品独立过滤。非法批次或时序返回 400 / 18001，凭证过期为 401，临时异常可用相同快照重试。视频详情、列表和 Feed 均有 view_count，按异步落库结果展示。
+- `GET /api/v1/me/history` 仅登录用户，按最后观测时间、视频 ID 倒序返回本人当前可见的公开作品。limit 默认 20，最大 50，续页使用 next_cursor。每个作品只显示最近一次观看，卡片额外带 added_at 和 position_ms。观看记录在移动，翻页时可能需刷新。
+- `GET /api/v1/videos/:id/analytics` 仅已发布作品的作者可见，其他人返回 404，未登录返回 401。data.since 为当前分钟往前 59 分钟，items 为按 minute 和 source 聚合的非空桶，包含 impressions、starts、views、completed、skips、replays、watched_ms。完播率以实际起播为分母，平均观看时长包括重播时间。
