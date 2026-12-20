@@ -17,6 +17,7 @@ export type Status = {
 }
 type EventName = 'activate' | 'leave' | 'first_frame' | 'pause' | 'resume' | 'seek' | 'buffer' | 'replay'
 export type SessionEvent = {
+  element: HTMLVideoElement
   session: string
   video: string
   type: EventName
@@ -28,7 +29,7 @@ type Connection = { saveData?: boolean; effectiveType?: string }
 function slot(): Slot {
   const el = document.createElement('video')
   el.playsInline = true
-  el.loop = true
+  el.loop = false
   el.muted = true
   el.preload = 'auto'
   return { el, version: 0, deadline: 0, retry: false, started: 0 }
@@ -78,6 +79,7 @@ export class Scheduler {
     const s = this.current
     if (s?.id)
       this.emit({
+        element: s.el,
         session: this.session,
         video: s.id,
         type,
@@ -112,7 +114,7 @@ export class Scheduler {
     s.deadline = 0
     s.retry = false
     const v = s.el
-    v.onwaiting = v.onplaying = v.onloadedmetadata = v.onerror = v.ontimeupdate = null
+    v.onended = v.onwaiting = v.onplaying = v.onloadedmetadata = v.onerror = v.ontimeupdate = null
     v.pause()
     v.removeAttribute('src')
     v.load()
@@ -239,6 +241,13 @@ export class Scheduler {
         this.slowUntil = performance.now() + 10000
         for (const other of this.slots) if (other !== s && other.id) this.release(other)
       }
+    }
+    el.onended = () => {
+      if (!this.owns(s, version) || this.paused || this.moving || this.hidden) return
+      // Let the analytics listener observe the completed pass before looping.
+      queueMicrotask(() => {
+        if (this.owns(s, version) && el.ended) this.resume()
+      })
     }
     el.ontimeupdate = () => {
       if (!this.owns(s, version)) return

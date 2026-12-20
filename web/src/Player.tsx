@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Reporter } from './player/watch'
 import { request, describe } from './api'
 
 type Grant = { url: string; expires_at: string }
@@ -9,23 +10,41 @@ export default function Player({
   poster,
   muted = false,
   loop = false,
+  report = false,
+  resumeAt = 0,
 }: {
   id: string
   token: string
   poster?: string
   muted?: boolean
   loop?: boolean
+  report?: boolean
+  resumeAt?: number
 }) {
   const ref = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    if (!report) return
+    const reporter = new Reporter(token, 'detail')
+    const el = ref.current!
+    let disposed = false
+    // Ignore React's synchronous strict-mode probe mount.
+    queueMicrotask(() => {
+      if (!disposed) reporter.start(el, id)
+    })
+    return () => {
+      disposed = true
+      reporter.destroy()
+    }
+  }, [token, id, report])
   useEffect(() => {
     const el = ref.current!
     const controller = new AbortController()
     let expires = 0
     let busy = false
     let playing = true
-    let position = 0
+    let position = resumeAt
     let recovered = false
     async function load() {
       if (busy || controller.signal.aborted) return
@@ -58,7 +77,7 @@ export default function Player({
       if (!el.error && el.readyState >= 1) position = el.currentTime
     }
     el.onloadedmetadata = () => {
-      if (position > 0) el.currentTime = position
+      if (position > 0 && position < el.duration - 0.5) el.currentTime = position
       if (playing) void el.play().catch(() => {})
     }
     el.onplaying = () => {
@@ -79,7 +98,7 @@ export default function Player({
       el.removeAttribute('src')
       el.load()
     }
-  }, [id, token, retry])
+  }, [id, token, retry, resumeAt])
   return (
     <div className="screen">
       <video ref={ref} controls playsInline muted={muted} loop={loop} poster={poster} />

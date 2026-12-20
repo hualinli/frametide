@@ -16,6 +16,7 @@ import './videos.css'
 import { useLimits } from './useLimits'
 
 type Video = {
+  view_count: number
   unavailable?: boolean
   added_at?: string
   id: string
@@ -232,7 +233,12 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
           {detail && video && !error && (
             <article className="viewer">
               {video.moderation === 'normal' ? (
-                <Player id={video.id} token={token} poster={video.cover_url} />
+                <Player
+                  id={video.id}
+                  token={token}
+                  poster={video.cover_url}
+                  report={!editing && video.status === 'published' && video.visibility === 'public'}
+                />
               ) : (
                 <p>作品已下架，无法播放。</p>
               )}
@@ -245,7 +251,8 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                   <p>{video.description}</p>
                   {controls(video.id)}
                   <small>
-                    {video.width} × {video.height} · {duration(video.duration_ms)}
+                    {video.width} × {video.height} · {duration(video.duration_ms)} · {video.view_count}{' '}
+                    次播放
                   </small>
                   {video.author.id === user?.id && (
                     <a className="link" href={'#edit/' + video.id}>
@@ -314,6 +321,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                       <Byline author={v.author} />
                       {controls(v.id)}
                       <time>
+                        {v.view_count} 次播放 ·
                         {new Date(
                           v.added_at ?? (mine ? v.updated_at : v.first_public_at!),
                         ).toLocaleDateString('zh-CN')}

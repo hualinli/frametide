@@ -15,10 +15,12 @@ import {
 } from 'lucide-react'
 import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
 import { Controls, type Summary } from './Interactions'
+import { Reporter } from './player/watch'
 import { Scheduler, type Playable, type Status } from './player/scheduler'
 import './shorts.css'
 
 type Clip = Playable & {
+  view_count: number
   title: string
   description: string
   duration_ms: number
@@ -200,7 +202,8 @@ function Deck({
     }
   }
   useLayoutEffect(() => {
-    const engine = new Scheduler(view.current!, token, setStatus, onExit)
+    const reporter = new Reporter(token, tab)
+    const engine = new Scheduler(view.current!, token, setStatus, onExit, reporter.event)
     scheduler.current = engine
     const clock = setInterval(() => setTime(engine.time), 200)
     const size = new ResizeObserver(() => {
@@ -219,6 +222,7 @@ function Deck({
       clearTimeout(tap.current)
       clearTimeout(hold.current)
       engine.destroy()
+      reporter.destroy()
       scheduler.current = null
     }
   }, [token])
@@ -436,6 +440,7 @@ function Deck({
                         )}
                       </div>
                       <h1>{v.title}</h1>
+                      <small>{v.view_count} 次播放</small>
                       {v.description && <p>{v.description}</p>}
                     </div>
                     <aside className="rail">
