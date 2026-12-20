@@ -1,0 +1,94 @@
+package integration
+
+import (
+	"os"
+	"testing"
+	"time"
+
+	"frametide/internal/watch"
+	watchpg "frametide/internal/watch/postgres"
+	"github.com/google/uuid"
+)
+
+func TestPlaybackProjection(t *testing.T) {
+	db := interactionDB(t)
+	for _, ext := range []string{"up", "down", "up"} {
+		b, e := os.ReadFile("../db/migrations/000008_watch." + ext + ".sql")
+		ok(t, e)
+		ok(t, db.Exec(string(b)).Error)
+	}
+	ctx := t.Context()
+	store := watchpg.New(db)
+	now := time.Now().UnixMilli()
+	frame := int64(20)
+	s := watch.Sample{SessionID: uuid.New(), VideoID: 11, Source: "detail", Seq: 1, Started: now - 10000, Observed: now - 9000}
+	exposure := watch.Event{Sample: s, Actor: 2, Duration: 4000, Received: now}
+	start := exposure
+	start.Seq++
+	start.FirstFrame = &frame
+	start.Watched = 500
+	start.Position = 500
+	view := start
+	view.Seq++
+	view.Observed = now - 6000
+	view.Watched = 2700
+	view.Position = 2700
+	last := view
+	last.Seq++
+	last.Watched = 4800
+	last.Position = 800
+	last.Observed = now - 3000
+	last.Completions = 1
+	last.Replays = 1
+	last.Finished = true
+	ok(t, store.Apply(ctx, []watch.Event{exposure, start}))
+	count := func(q string, want int64) {
+		t.Helper()
+		var got int64
+		ok(t, db.Raw("SELECT "+q).Scan(&got).Error)
+		if got != want {
+			t.Fatalf("%s got %d want %d", q, got, want)
+		}
+	}
+	count("count(*) FROM video_view_counts", 0)
+	// Force a late failure and verify that advancing session, history, and window also rolls back.
+	ok(t, db.Exec("ALTER TABLE video_view_counts RENAME TO missing_counts").Error)
+	if store.Apply(ctx, []watch.Event{view}) == nil {
+		t.Fatal("failed write was ignored")
+	}
+	count("seq FROM watch_sessions", 2)
+	count("position_ms FROM watch_history", 500)
+	count("views FROM watch_minutes", 0)
+	ok(t, db.Exec("ALTER TABLE missing_counts RENAME TO video_view_counts").Error)
+	results := make(chan error, 12)
+	for i := range 12 {
+		go func() {
+			batch := []watch.Event{view, exposure, view}
+			if i%2 == 0 {
+				batch = append(batch, last)
+			}
+			results <- store.Apply(ctx, batch)
+		}()
+	}
+	for range 12 {
+		ok(t, <-results)
+	}
+	count("views FROM video_view_counts", 1)
+	count("sum(watched_ms) FROM watch_minutes", 4800)
+	count("sum(replays) FROM watch_minutes", 1)
+	count("sum(completed) FROM watch_minutes", 1)
+	count("position_ms FROM watch_history", 800)
+	guest := last
+	guest.SessionID = uuid.New()
+	guest.Actor = 0
+	earlier := start
+	earlier.SessionID = uuid.New()
+	earlier.Finished = true
+	ok(t, store.Apply(ctx, []watch.Event{guest, earlier, view}))
+	count("views FROM video_view_counts", 2)
+	count("sum(skips) FROM watch_minutes", 1)
+	count("sum(impressions) FROM watch_minutes", 3)
+	count("sum(starts) FROM watch_minutes", 3)
+	count("count(*) FROM watch_history", 1)
+	count("position_ms FROM watch_history", 800)
+}
