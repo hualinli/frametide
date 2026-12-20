@@ -161,7 +161,7 @@
     font-size: 0;
   }
   .gallery .studio-bar .library-link:after {
-    content: '收藏';
+    content: '记录';
     font-size: 13px;
   }
   .gallery .studio-bar .cta {

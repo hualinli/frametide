@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
 import Player from './Player'
+import { WatchStats } from './WatchStats'
 import { Controls, LibraryNav, Unavailable, useReactions } from './Interactions'
 import { SocialProvider, Byline, PublicProfile } from './Social'
 import './videos.css'
@@ -17,6 +18,7 @@ import { useLimits } from './useLimits'
 
 type Video = {
   view_count: number
+  position_ms?: number
   unavailable?: boolean
   added_at?: string
   id: string
@@ -59,12 +61,14 @@ function duration(ms: number) {
 }
 
 export default function Videos({ token, user, route, theme, dark, onExit }: Props) {
-  const [page, id, origin] = route.split('/')
+  const [page, id, origin, position] = route.split('/')
   const feed = page === 'feed'
   const mine = page === 'mine'
   const library = page === 'library'
+  const history = library && id === 'history'
   const likes = library && id === 'likes'
-  const folderFilter = library && !likes && id !== 'favorites' ? '&folder=' + encodeURIComponent(id) : ''
+  const folderFilter =
+    library && !history && !likes && id !== 'favorites' ? '&folder=' + encodeURIComponent(id) : ''
   function reload() {
     setMore('')
     setRefresh((n) => n + 1)
@@ -81,17 +85,19 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
   const [more, setMore] = useState('')
   const path = feed
     ? '/feed/following'
-    : library
-      ? likes
-        ? '/me/likes'
-        : '/me/favorites'
-      : detail
-        ? '/videos/' + id
-        : mine
-          ? '/me/videos'
-          : author
-            ? '/users/' + id + '/videos'
-            : '/videos'
+    : history
+      ? '/me/history'
+      : library
+        ? likes
+          ? '/me/likes'
+          : '/me/favorites'
+        : detail
+          ? '/videos/' + id
+          : mine
+            ? '/me/videos'
+            : author
+              ? '/users/' + id + '/videos'
+              : '/videos'
   useEffect(() => {
     const controller = new AbortController()
     const signal = controller.signal
@@ -157,9 +163,14 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
     )
   }
   const authors = [...new Set(available.map((r) => r.author.id))].slice(-100).join(',')
-  const back = editing ? '#mine' : origin === 'feed' ? '#feed' : '#home'
+  const back =
+    origin === 'history' ? '#library/history' : editing ? '#mine' : origin === 'feed' ? '#feed' : '#home'
   const link = (videoId: string) =>
-    mine ? '#edit/' + videoId : '#watch/' + videoId + (feed ? '/feed' : '')
+    history
+      ? '#watch/' + videoId + '/history/' + (rows.find((r) => r.id === videoId)?.position_ms || 0)
+      : mine
+        ? '#edit/' + videoId
+        : '#watch/' + videoId + (feed ? '/feed' : '')
   return (
     <main className={'layout gallery' + (dark ? ' dark' : '')}>
       <header className="studio-bar">
@@ -190,7 +201,7 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
               href="#library/favorites"
               aria-current={library ? 'page' : undefined}
             >
-              喜欢与收藏
+              我的记录
             </a>
           )}
           {theme}
@@ -219,7 +230,13 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
           {(detail || author || contacts) && (
             <a className="return" href={back}>
               <ArrowLeft size={17} />
-              {editing ? '我的作品' : origin === 'feed' ? '关注动态' : '发现'}
+              {origin === 'history'
+                ? '观看历史'
+                : editing
+                  ? '我的作品'
+                  : origin === 'feed'
+                    ? '关注动态'
+                    : '发现'}
             </a>
           )}
           {(author || contacts) && <PublicProfile id={id} page={page} />}
@@ -237,6 +254,9 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                   id={video.id}
                   token={token}
                   poster={video.cover_url}
+                  resumeAt={
+                    origin === 'history' && /^\d+$/.test(position || '') ? Number(position) / 1000 : 0
+                  }
                   report={!editing && video.status === 'published' && video.visibility === 'public'}
                 />
               ) : (
@@ -277,7 +297,17 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                     </a>
                   </nav>
                 ) : (
-                  <h1>{library ? (likes ? '我的点赞' : '我的收藏') : mine ? '我的作品' : '公开作品'}</h1>
+                  <h1>
+                    {history
+                      ? '观看历史'
+                      : library
+                        ? likes
+                          ? '我的点赞'
+                          : '我的收藏'
+                        : mine
+                          ? '我的作品'
+                          : '公开作品'}
+                  </h1>
                 )}
                 <button
                   aria-label="刷新"
@@ -318,6 +348,21 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                       <a className="headline" href={link(v.id)}>
                         {v.title || '未命名草稿'}
                       </a>
+                      {history && (
+                        <>
+                          <progress
+                            className="history-progress"
+                            aria-label="观看进度"
+                            value={v.position_ms || 0}
+                            max={v.duration_ms}
+                          />
+                          <span className="resume-text">
+                            {(v.position_ms || 0) >= v.duration_ms - 500
+                              ? '已看完'
+                              : '续播 · ' + duration(Math.floor((v.position_ms || 0) / 1000) * 1000)}
+                          </span>
+                        </>
+                      )}
                       <Byline author={v.author} />
                       {controls(v.id)}
                       <time>
@@ -341,9 +386,11 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                     {feed
                       ? '关注的作者还没有公开作品'
                       : library
-                        ? likes
-                          ? '还没有点赞的作品'
-                          : '这里还没有收藏'
+                        ? history
+                          ? '还没有观看记录'
+                          : likes
+                            ? '还没有点赞的作品'
+                            : '这里还没有收藏'
                         : mine
                           ? '还没有作品'
                           : '还没有公开作品'}
@@ -550,6 +597,7 @@ function Editor({ initial, token, onExit }: { initial: Video; token: string; onE
           </button>
         )}
       </div>
+      {!draft && <WatchStats id={v.id} token={token} />}
     </fieldset>
   )
 }

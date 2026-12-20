@@ -347,6 +347,9 @@ export function LibraryNav({
           <Bookmark size={16} />
           全部收藏
         </a>
+        <a href="#library/history" aria-current={section === 'history' ? 'page' : undefined}>
+          观看历史
+        </a>
         <a href="#library/none" aria-current={section === 'none' ? 'page' : undefined}>
           未归类
         </a>

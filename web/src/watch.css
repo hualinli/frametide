@@ -1,0 +1,71 @@
+.watch-stats {
+  margin-top: 26px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.watch-stats > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.watch-stats button {
+  margin-left: auto;
+  color: var(--muted);
+}
+.watch-stats span,
+.watch-stats dt,
+.watch-stats p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.watch-stats dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.watch-stats dd {
+  margin: 5px 0 0;
+  font-size: 18px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.watch-stats .view-trend {
+  height: 40px;
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  margin: 14px 0;
+}
+.view-trend i {
+  flex: 1;
+  background: var(--action);
+  border-radius: 2px;
+}
+.watch-stats p {
+  line-height: 1.8;
+}
+.watch-stats p.error {
+  color: var(--error);
+}
+.gallery .history-progress {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 4px;
+  display: block;
+  margin-bottom: 10px;
+}
+.gallery .resume-text {
+  font-size: 12px;
+  display: block;
+  color: var(--action);
+  margin-bottom: 10px;
+}
+@media (max-width: 420px) {
+  .watch-stats dl {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 12px;
+  }
+}
