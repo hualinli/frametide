@@ -91,4 +91,36 @@ func TestPlaybackProjection(t *testing.T) {
 	count("sum(starts) FROM watch_minutes", 3)
 	count("count(*) FROM watch_history", 1)
 	count("position_ms FROM watch_history", 800)
+
+	// A tied history timestamp must use the video ID as an exclusive second key.
+	other := last
+	other.VideoID = 12
+	other.SessionID = uuid.New()
+	ok(t, store.Apply(ctx, []watch.Event{other}))
+	first, e := store.History(ctx, 2, time.Time{}, 0, 1)
+	ok(t, e)
+	if len(first) != 1 || first[0].VideoID != 12 {
+		t.Fatal(first)
+	}
+	second, e := store.History(ctx, 2, first[0].ObservedAt, first[0].VideoID, 1)
+	ok(t, e)
+	if len(second) != 1 || second[0].VideoID != 11 {
+		t.Fatal(second)
+	}
+	foreign, e := store.History(ctx, 3, time.Time{}, 0, 10)
+	ok(t, e)
+	if len(foreign) > 0 {
+		t.Fatal("cross-account history")
+	}
+	startMinute := time.UnixMilli(s.Started).UTC().Truncate(time.Minute)
+	excluded, e := store.Analytics(ctx, 1, 11, startMinute.Add(-time.Hour))
+	ok(t, e)
+	if len(excluded) > 0 {
+		t.Fatal("window end must be exclusive")
+	}
+	included, e := store.Analytics(ctx, 1, 11, startMinute)
+	ok(t, e)
+	if len(included) != 1 || included[0].Views != 2 {
+		t.Fatal(included)
+	}
 }

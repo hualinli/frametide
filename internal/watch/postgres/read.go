@@ -32,7 +32,7 @@ func (s *Store) Analytics(ctx context.Context, user, id int64, since time.Time) 
 		return nil, apperr.NotFound
 	}
 	rows := []watch.Window{}
-	if err := db.Table("watch_minutes").Where("video_id=? AND minute>=?", id, since).Order("minute DESC,source").Find(&rows).Error; err != nil {
+	if err := db.Table("watch_minutes").Where("video_id=? AND minute>=? AND minute<?", id, since, since.Add(time.Hour)).Order("minute DESC,source").Find(&rows).Error; err != nil {
 		return nil, apperr.Unavailable
 	}
 	return rows, nil
