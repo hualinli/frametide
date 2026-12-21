@@ -19,6 +19,8 @@ import (
 	"gorm.io/gorm/logger"
 
 	"frametide/internal/auth"
+	"frametide/internal/comment"
+	commentpg "frametide/internal/comment/postgres"
 	countcache "frametide/internal/counter/cache"
 	"frametide/internal/feed"
 	"frametide/internal/feed/inbox"
@@ -197,7 +199,12 @@ func run(lifetime context.Context, worker, project bool) error {
 		return err
 	}
 	defer producer.Close()
+	if _, err := pool.ExecContext(lifetime, "SELECT c.id,cc.n FROM comments c,comment_counts cc LIMIT 0"); err != nil {
+		return errors.New("comment tables unavailable; run make migrate")
+	}
 	api := httpapi.New(addr, users, sessions, metrics)
+	comments := commentpg.New(db)
+	httpapi.RegisterComments(api, comment.Service{DB: comments, IDs: ids}, comments, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterWatch(api, watch.Service{DB: watchpg.New(db), Sink: watch.Kafka{Client: producer}}, videos, middleware.RequireSession(sessions, metrics), metrics.Registry)
 	interactions := interactionpg.New(db)
 	observe, stopObserve := context.WithCancel(lifetime)

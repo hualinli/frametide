@@ -159,6 +159,47 @@ try {
   assert.equal((await following()).items[0].id, ready.video_id)
   assert.equal((await request('/feed/following', owner)).items.length, 0)
   const batch = async (token) => (await request('/interactions?ids=' + ready.video_id, token)).items[0]
+  const comments = video + '/comments'
+  await request(comments, null, 401, 'POST', { body: 'guest' }, randomUUID())
+  await request(comments, other, 400, 'POST', { body: '  ' }, randomUUID())
+  const commentKey = randomUUID()
+  const post = (token, body, parent_id, key = randomUUID()) =>
+    request(comments, token, 200, 'POST', { body, parent_id }, key)
+  const [root, duplicate] = await Promise.all([
+    post(other, '原评论', undefined, commentKey),
+    post(other, '原评论', undefined, commentKey),
+  ])
+  assert.equal(root.id, duplicate.id)
+  await request(comments, other, 409, 'POST', { body: '不同正文' }, commentKey)
+  const thread = comments + '/' + root.id
+  const reply = await post(owner, '创作者回复', root.id)
+  await post(spare, '继续回复', reply.id)
+  const secondRoot = await post(owner, '第二条')
+  const page = await request(comments + '?limit=1', null)
+  assert.equal(page.items[0].id, secondRoot.id)
+  assert.equal(page.total, 4)
+  assert.equal((await get()).comment_count, 4)
+  assert.equal(
+    (await request(comments + '?limit=1&cursor=' + page.next_cursor, null)).items[0].id,
+    root.id,
+  )
+  await request(comments + '?sort=hot&cursor=' + page.next_cursor, null, 400)
+  const liked = await request(thread + '/like', spare, 200, 'PUT')
+  assert.equal(liked.like_count, 1)
+  assert.equal((await request(thread + '/like', spare, 200, 'PUT')).like_count, 1)
+  assert.equal((await request(comments + '?sort=hot', spare)).items[0].id, root.id)
+  assert.equal((await request(comments + '?sort=hot', null)).items[0].liked, false)
+  assert.equal((await request(thread + '/like', spare, 200, 'DELETE')).like_count, 0)
+  const replies = (await request(thread + '/replies', null)).items
+  assert.ok(replies[0].is_creator)
+  assert.equal(replies[1].parent_id, reply.id)
+  await request(thread, spare, 404, 'DELETE')
+  await request(thread, owner, 200, 'DELETE')
+  await request(thread, owner, 200, 'DELETE')
+  const deleted = (await request(comments, null)).items.find((c) => c.id === root.id)
+  assert.ok(deleted.deleted && !deleted.body && !deleted.author && deleted.reply_count === 2)
+  assert.equal((await get()).comment_count, 3)
+  console.log('PASS: comments, replies, idempotency, hot, deletion and privacy')
   const now = Date.now()
   const event = {
     session_id: randomUUID(),
@@ -270,6 +311,9 @@ try {
   const play = await request(video + '/playback', null, 200, 'POST')
   assert.equal((await fetch(play.url, { headers: { Range: 'bytes=0-21' } })).status, 206)
   await visibility('private')
+  await request(comments, null, 404)
+  await request(thread + '/replies', owner, 404)
+  await request(comments, other, 404, 'POST', { body: 'hidden' }, randomUUID())
   assert.equal((await history()).items.length, 0)
   assert.equal((await send([event])).accepted, 0)
   assert.equal((await grants([ready.video_id], other)).items.length, 0)
@@ -357,6 +401,7 @@ try {
   await request(video, owner, 200, 'DELETE', deletion)
   await request(video, owner, 200, 'DELETE', deletion)
   await request(video + '/playback', owner, 404, 'POST')
+  await request(comments, owner, 404)
   assert.equal((await grants([ready.video_id], owner)).items.length, 0)
   assert.equal(await authorLikes(), 0)
   assert.equal((await following()).items.length, 0)

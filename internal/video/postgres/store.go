@@ -43,6 +43,7 @@ func (s *Store) WithinTx(ctx context.Context, f func(video.Tx) error) error {
 }
 
 type row struct {
+	CommentCount                                       int64
 	Views                                              int64
 	video.Video                                        `gorm:"embedded"`
 	SourceMediaID, CoverMediaID, GeneratedCoverMediaID int64
