@@ -1,0 +1,239 @@
+.gallery .open-comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  padding: 6px 0;
+}
+.gallery .open-comments:hover {
+  color: var(--action);
+}
+.story .open-comments {
+  justify-self: start;
+}
+.shorts .rail > .open-comments {
+  flex-direction: column;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0;
+}
+.discussion {
+  width: min(436px, 96vw);
+  height: min(84dvh, 810px);
+  max-height: 100dvh;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 0;
+  margin: auto 3vw auto auto;
+  background: var(--paper);
+  color: var(--ink);
+  text-shadow: none;
+  text-align: left;
+  box-shadow: 0 20px 100px #0004;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.discussion::backdrop {
+  background: #090d154f;
+}
+.discussion-grid {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.discussion header,
+.remark,
+.remark-actions,
+.remark-meta,
+.composer form,
+.no-comments {
+  display: flex;
+  align-items: center;
+}
+.discussion header {
+  gap: 18px;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.discussion header strong {
+  margin-right: auto;
+  font-size: 17px;
+}
+.discussion header button,
+.remark-actions button,
+.thread-toggle {
+  font-size: 13px;
+  color: var(--muted);
+}
+.discussion button:hover,
+.discussion button[aria-pressed='true'],
+.gallery .discussion .remark-body p a,
+.composer > a {
+  color: var(--action);
+}
+.discussion header button[aria-pressed='true'] {
+  font-weight: 700;
+}
+.discussion-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 16px;
+  scrollbar-width: thin;
+}
+.discussion-scroll > .remark {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.discussion .remark {
+  align-items: flex-start;
+  gap: 12px;
+}
+.discussion .comment-face {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffdfcf;
+  display: grid;
+  place-items: center;
+  font-weight: 650;
+  color: #b83915;
+  overflow: hidden;
+}
+.comment-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.nested .comment-face {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+.remark.nested {
+  margin-top: 18px;
+}
+.remark-body {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.remark-meta {
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+}
+.remark-meta b {
+  color: var(--action);
+  font-size: 11px;
+  flex: none;
+}
+.remark-body p {
+  white-space: pre-wrap;
+  margin: 6px 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.remark-body .tombstone {
+  color: var(--muted);
+  font-size: 14px;
+}
+.remark-actions {
+  color: var(--muted);
+  gap: 13px;
+  flex-wrap: wrap;
+}
+.remark-actions time {
+  font-size: 12px;
+}
+.remark-actions button {
+  min-height: 28px;
+  gap: 4px;
+}
+.remark-actions button:last-child {
+  margin-left: auto;
+}
+.thread-toggle {
+  margin-top: 10px;
+  gap: 4px;
+  font-weight: 550;
+}
+.no-comments {
+  height: 100%;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--muted);
+}
+.composer {
+  border-top: 1px solid var(--line);
+  padding: 16px 20px max(16px, env(safe-area-inset-bottom));
+  font-size: 14px;
+}
+.composer form {
+  background: var(--soft);
+  padding: 12px;
+  gap: 10px;
+  border-radius: 16px;
+}
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  resize: none;
+  line-height: 1.5;
+}
+.composer form span,
+.composer small,
+.discussion-scroll > small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.composer small,
+.composer div > button {
+  display: block;
+  margin-bottom: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.composer p {
+  margin: 0 0 10px;
+  color: var(--error);
+}
+.composer form button {
+  border-radius: 50%;
+  background: var(--accent);
+  width: 36px;
+  height: 36px;
+  color: white;
+}
+.composer form button:hover {
+  color: white;
+  filter: brightness(1.09);
+}
+@media (max-width: 760px) {
+  .discussion {
+    width: 100vw;
+    max-width: 100vw;
+    height: 75dvh;
+    margin: auto 0 0;
+    border-radius: 22px 22px 0 0;
+  }
+  .discussion .remark {
+    gap: 9px;
+  }
+  .remark-actions {
+    gap: 10px;
+  }
+  .discussion-scroll {
+    padding-inline: 16px;
+  }
+  .composer textarea {
+    font-size: 16px;
+  }
+}

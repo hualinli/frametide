@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
+import { Comments } from './Comments'
 import Player from './Player'
 import { WatchStats } from './WatchStats'
 import { Controls, LibraryNav, Unavailable, useReactions } from './Interactions'
@@ -17,6 +18,7 @@ import './videos.css'
 import { useLimits } from './useLimits'
 
 type Video = {
+  comment_count: number
   view_count: number
   position_ms?: number
   unavailable?: boolean
@@ -270,6 +272,15 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                   <Byline author={video.author} />
                   <p>{video.description}</p>
                   {controls(video.id)}
+                  {video.status === 'published' && video.visibility === 'public' && (
+                    <Comments
+                      key={video.id}
+                      id={video.id}
+                      count={video.comment_count}
+                      token={token}
+                      onExit={onExit}
+                    />
+                  )}
                   <small>
                     {video.width} × {video.height} · {duration(video.duration_ms)} · {video.view_count}{' '}
                     次播放
@@ -365,6 +376,11 @@ export default function Videos({ token, user, route, theme, dark, onExit }: Prop
                       )}
                       <Byline author={v.author} />
                       {controls(v.id)}
+                      {v.status === 'published' &&
+                        v.visibility === 'public' &&
+                        v.moderation === 'normal' && (
+                          <Comments id={v.id} count={v.comment_count} token={token} onExit={onExit} />
+                        )}
                       <time>
                         {v.view_count} 次播放 ·
                         {new Date(

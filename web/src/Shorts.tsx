@@ -14,12 +14,14 @@ import {
   UserRound,
 } from 'lucide-react'
 import { request, ApiError, describe, INVALID_SESSION, type User } from './api'
+import { Comments } from './Comments'
 import { Controls, type Summary } from './Interactions'
 import { Reporter } from './player/watch'
 import { Scheduler, type Playable, type Status } from './player/scheduler'
 import './shorts.css'
 
 type Clip = Playable & {
+  comment_count: number
   view_count: number
   title: string
   description: string
@@ -458,6 +460,18 @@ function Deck({
                       ) : (
                         <button onClick={() => fetchPage(true)}>刷新互动</button>
                       )}
+                      <Comments
+                        id={v.id}
+                        count={v.comment_count}
+                        panel={(open) => scheduler.current?.panel(open)}
+                        token={token}
+                        onExit={onExit}
+                        onCount={(count) =>
+                          setRows((old) =>
+                            old.map((x) => (x.id === v.id ? { ...x, comment_count: count } : x)),
+                          )
+                        }
+                      />
                       <button aria-label={muted ? '开启声音' : '静音'} onClick={sound}>
                         {muted ? <VolumeX /> : <Volume2 />}
                       </button>

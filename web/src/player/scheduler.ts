@@ -44,7 +44,15 @@ export class Scheduler {
   private previous = ''
   private paused = false
   private moving = false
-  private hidden = false
+  private panelOpen = false
+  private get hidden() {
+    return document.hidden || this.panelOpen
+  }
+  panel(open: boolean) {
+    if (this.destroyed) return
+    this.panelOpen = open
+    this.visibility()
+  }
   private muted = true
   private timer?: number
   private load?: AbortController
@@ -72,7 +80,6 @@ export class Scheduler {
     this.notify = notify
     this.expire = expire
     this.emit = emit
-    this.hidden = document.hidden
     document.addEventListener('visibilitychange', this.visibility)
   }
   private event(type: EventName) {
@@ -130,7 +137,6 @@ export class Scheduler {
     }
   }
   private visibility = () => {
-    this.hidden = document.hidden
     if (this.hidden) {
       this.stop()
       for (const s of this.slots) if (s !== this.current && s.id) this.release(s)
