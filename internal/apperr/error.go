@@ -10,6 +10,8 @@ type Error struct {
 func (e *Error) Error() string { return e.Message }
 
 var (
+	InvalidComment   = &Error{19001, "评论需为 1–500 个字符，并提供有效的请求标识。"}
+	CommentConflict  = &Error{19002, "评论已变化或请求标识冲突，请刷新后重试。"}
 	InvalidWatch     = &Error{18001, "播放会话、进度或事件时间不正确。"}
 	InvalidFolder    = &Error{17001, "请检查收藏夹归属、重名或名称长度（1–50 字）。"}
 	InvalidOperation = &Error{17002, "请使用有效且唯一的操作标识。"}

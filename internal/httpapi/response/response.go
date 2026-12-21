@@ -31,6 +31,7 @@ func Code(c *app.RequestContext) int {
 
 // Only explicitly registered errors may supply a response message.
 var statuses = map[*apperr.Error]int{
+	apperr.InvalidComment: 400, apperr.CommentConflict: 409,
 	apperr.InvalidWatch:  400,
 	apperr.InvalidFolder: 400, apperr.InvalidOperation: 400, apperr.LikeBusy: 503,
 	apperr.InvalidFollow:  400,
