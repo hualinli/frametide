@@ -58,3 +58,13 @@ func User(db *gorm.DB, id, following, videos, likes int64) error {
 	}
 	return nil
 }
+
+func Comment(db *gorm.DB, video, root, actor int64, add bool) error {
+	if err := shard(db, "comment_counts", video, actor, add); err != nil {
+		return err
+	}
+	if root != 0 {
+		return shard(db, "reply_counts", root, actor, add)
+	}
+	return nil
+}
