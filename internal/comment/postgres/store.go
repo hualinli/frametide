@@ -16,7 +16,10 @@ import (
 )
 
 type Store struct{ db *gorm.DB }
-type tx struct{ db *gorm.DB }
+type tx struct {
+	db       *gorm.DB
+	readOnly bool
+}
 
 func New(db *gorm.DB) *Store { return &Store{db} }
 func failure(err error) error {
@@ -30,7 +33,7 @@ func failure(err error) error {
 	return apperr.Unavailable
 }
 func (s *Store) WithinTx(ctx context.Context, fn func(comment.Tx) error) error {
-	return failure(s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error { return fn(tx{db}) }))
+	return failure(s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error { return fn(tx{db: db}) }))
 }
 func (t tx) LockActor(id int64) error {
 	var actor struct{ ID int64 }
@@ -47,7 +50,7 @@ func (t tx) LockActor(id int64) error {
 // SHARE allows independent commenters while serializing with moderation and visibility changes.
 func (t tx) PublicAuthor(id int64) (int64, error) {
 	var v video.Video
-	q := t.db.Raw("SELECT author_id,status,visibility,moderation FROM videos WHERE id=? FOR SHARE", id).Scan(&v)
+	q := t.db.Raw("SELECT author_id,status,visibility,moderation FROM videos WHERE id=?"+t.lock(false), id).Scan(&v)
 	if q.Error != nil {
 		return 0, q.Error
 	}
@@ -61,13 +64,18 @@ func (t tx) Find(actor int64, key uuid.UUID) (comment.Comment, bool, error) {
 	r := t.db.Raw("SELECT * FROM comments WHERE author_id=? AND request_id=?", actor, key).Scan(&c)
 	return c, r.RowsAffected == 1, r.Error
 }
-func (t tx) Target(video, id int64, exclusive bool) (comment.Comment, error) {
-	strength := "SHARE"
-	if exclusive {
-		strength = "UPDATE"
+func (t tx) lock(exclusive bool) string {
+	if t.readOnly {
+		return ""
 	}
+	if exclusive {
+		return " FOR UPDATE"
+	}
+	return " FOR SHARE"
+}
+func (t tx) Target(video, id int64, exclusive bool) (comment.Comment, error) {
 	var c comment.Comment
-	r := t.db.Raw("SELECT * FROM comments WHERE video_id=? AND id=? FOR "+strength, video, id).Scan(&c)
+	r := t.db.Raw("SELECT * FROM comments WHERE video_id=? AND id=?"+t.lock(exclusive), video, id).Scan(&c)
 	if r.Error != nil {
 		return c, r.Error
 	}

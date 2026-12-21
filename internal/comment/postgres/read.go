@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 
 	"gorm.io/gorm"
@@ -22,7 +23,8 @@ type row struct {
 func (s *Store) List(ctx context.Context, p comment.Page) (comment.Listing, error) {
 	var page comment.Listing
 	err := s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
-		t := tx{db}
+		// The total, visibility and enriched rows must describe the same snapshot.
+		t := tx{db: db, readOnly: true}
 		owner, err := t.PublicAuthor(p.Video)
 		if err != nil {
 			return err
@@ -87,6 +89,6 @@ func (s *Store) List(ctx context.Context, p comment.Page) (comment.Listing, erro
 			page.Items = append(page.Items, item)
 		}
 		return nil
-	})
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	return page, failure(err)
 }
