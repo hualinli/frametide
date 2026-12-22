@@ -174,3 +174,21 @@ user 和列表 items 中每个人包含 id、username、nickname、bio、avatar_
 - HTTP 202 的 data.accepted 为已交付 Kafka 的快照条数，可能包含重复项。无权限或已不可见作品独立过滤。非法批次或时序返回 400 / 18001，凭证过期为 401，临时异常可用相同快照重试。视频详情、列表和 Feed 均有 view_count，按异步落库结果展示。
 - `GET /api/v1/me/history` 仅登录用户，按最后观测时间、视频 ID 倒序返回本人当前可见的公开作品。limit 默认 20，最大 50，续页使用 next_cursor。每个作品只显示最近一次观看，卡片额外带 added_at 和 position_ms。观看记录在移动，翻页时可能需刷新。
 - `GET /api/v1/videos/:id/analytics` 仅已发布作品的作者可见，其他人返回 404，未登录返回 401。data.since 为当前分钟往前 59 分钟，items 为按 minute 和 source 聚合的非空桶，包含 impressions、starts、views、completed、skips、replays、watched_ms。完播率以实际起播为分母，平均观看时长包括重播时间。
+
+## M9 评论与回复
+
+统一前缀 `/api/v1/videos/:id/comments`。作品卡片、详情和 Feed 增加 `comment_count`，包括尚未删除的主评论与回复。游客可读。附带有效 Bearer 时返回本人点赞态和管理权限。所有写操作都需登录，当前不可见作品返回 404。
+
+| 方法与相对路径 | 说明 |
+|---|---|
+| GET 根路径 | `sort=latest`（默认）或 `hot`，只返回主评论以及仍有有效回复的占位 |
+| GET `/:comment/replies` | 指定本作品的根评论，按时间正序返回整串回复；不传 sort |
+| POST 根路径 | `Idempotency-Key` 传非零 UUID，JSON 如 `{"body":"这段用什么拍的？"}`。回复时加 `"parent_id":"具体评论ID"`，可以回复楼内回复。返回 data.id |
+| PUT / DELETE `/:comment/like` | 无请求体，设置点赞或取消，返回 liked、like_count |
+| DELETE `/:comment` | 删除自己的评论，或由视频作者移除。重复删除幂等，其他用户不可删除 |
+
+两种列表均可用 limit（1–50，默认 20）与上一页的 next_cursor。返回 items、total（整个视频的有效评论数）、has_more、next_cursor。游标包含作品、根评论、排序方式和排序边界，不得跨列表使用。首轮不传游标。统计与每页数据来自同一数据库快照。多次请求间没有冻结排行榜。
+
+有效条目含 id、body、author、created_at、deleted、like_count、liked、reply_count、can_delete、is_creator。楼内条目还含 root_id、parent_id；直接父评论仍可见时包含 reply_to。删除的主评论只保留 id、created_at、deleted、reply_count，前端显示占位，不恢复作者和正文。客户端应将正文作为纯文本。
+
+空白正文、超过 500 个 Unicode 码点、非法父 ID 或缺少请求标识返回 400 / 19001。重试沿用同一个请求键和相同正文、目标，换内容或尝试恢复已删除的评论返回 409 / 19002。非法分页参数为 400 / 16005，越权、跨作品回复或目标已删除为 404。

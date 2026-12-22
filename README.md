@@ -1,6 +1,6 @@
 # FrameTide · 帧潮
 
-已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)、[关注流与通用事件投递](docs/m6.md)、[沉浸式播放和 Fast Start](docs/m7.md)、[播放统计与观看历史](docs/m8.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
+已实现账号与会话管理、[资料编辑、公开主页和关注关系](docs/relationships.md)、[视频直传](docs/uploads.md)、[封面、发布、作品管理与游客播放](docs/publication.md)、[点赞、收藏夹与统计](docs/m5.md)、[关注流与通用事件投递](docs/m6.md)、[沉浸式播放和 Fast Start](docs/m7.md)、[播放统计与观看历史](docs/m8.md)、[评论与回复](docs/m9.md)。后端使用 [Hertz v0.10.6](https://github.com/cloudwego/hertz/releases/tag/v0.10.6)、GORM、PostgreSQL 和 Redis。其他模块的进度与设计见[设计文档](docs/README.md)。
 
 ## 本地启动
 
@@ -35,6 +35,10 @@ npm run dev
 根路径和 [短视频](http://127.0.0.1:5173/#shorts) 提供沉浸式最新与关注流，右上角网格图标进入[卡片列表](http://127.0.0.1:5173/#home)。上下滑动或用方向键切换，空格暂停或恢复，M 切换声音。双击点赞，长按临时两倍速。用户切到其他页面时暂停。点「最新」浏览按首次公开时间排序的作品，尚未接入个性化排序。
 
 开发机只需能运行 Docker。媒体探测、Fast Start 和自动截帧均使用项目固定镜像，无需在宿主机安装 ffmpeg 或 ffprobe。M7 不新增数据库迁移，已有作品不自动重封装。详见 [M7 决策与实验](docs/m7.md)。
+
+### 评论与回复
+
+执行 `make dev` 会应用 000009_comments 迁移。短视频侧边、公开作品卡片和详情页都提供评论入口。游客可查看最新、热门与楼内回复；登录后可以发表、回复、点赞或删除自己的评论。作品作者可移除本作品的评论。详见 [M9 设计](docs/m9.md) 和 [API](docs/api.md#m9-评论与回复)。
 
 ### 播放统计与观看历史
 
