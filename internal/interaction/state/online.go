@@ -10,11 +10,13 @@ import (
 
 	"frametide/internal/apperr"
 	"frametide/internal/interaction"
+	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
 )
 
 type State struct {
 	Client *redis.Client
+	writes *prometheus.CounterVec
 	Kind   interaction.Kind
 }
 
@@ -150,9 +152,28 @@ func flag(on bool) string {
 	return "0"
 }
 func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen, op string) (bool, error) {
-	k := s.keys(actor, s.Kind.Route(actor, id))
+	part := s.Kind.Route(actor, id)
+	k := s.keys(actor, part)
 	k = append(k, k[4]+":"+op)
 	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String()).Int()
+	if s.writes != nil {
+		result := "rejected"
+		if e != nil {
+			result = "error"
+		} else {
+			switch n {
+			case -1:
+				result = "retry"
+			case -2:
+				result = "conflict"
+			case 0:
+				result = "unchanged"
+			case 1:
+				result = "changed"
+			}
+		}
+		s.writes.WithLabelValues(strconv.Itoa(part), result).Inc()
+	}
 	if e != nil {
 		return false, apperr.LikeBusy
 	}

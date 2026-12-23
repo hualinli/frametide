@@ -189,6 +189,18 @@ func TestCommentProjection(t *testing.T) {
 	if !set(2, 1, true, op) || set(2, 1, true, op) {
 		t.Fatal("duplicate")
 	}
+	if _, err := engine.Set(ctx, 2, 17, true, op); err == nil {
+		t.Fatal("same-partition key collision accepted")
+	}
+	// A stalled partition must not reject writes in another partition.
+	ok(t, client.Del(ctx, "ft:comment-like:{2}:e1:tail").Err())
+	if _, err := engine.Set(ctx, 2, 2, true, uuid.New()); err == nil {
+		t.Fatal("missing tail accepted")
+	}
+	set(4, 17, true, uuid.New())
+	part2, e := store.Position(ctx, 2)
+	ok(t, e)
+	ok(t, queue.Init(ctx, part2))
 	set(2, 2, true, uuid.New())
 	set(2, 17, true, uuid.New())
 	set(3, 1, true, uuid.New())

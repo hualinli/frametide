@@ -34,13 +34,13 @@ func (s State) Init(ctx context.Context, p interaction.Progress) error {
 func (s State) parse(msg redis.XMessage) (interaction.Event, error) {
 	field := func(key string) string { v, _ := msg.Values[key].(string); return v }
 	actor, e1 := strconv.ParseInt(field("actor"), 10, 64)
-	video, e2 := strconv.ParseInt(field(s.Kind.String()), 10, 64)
+	target, e2 := strconv.ParseInt(field(s.Kind.String()), 10, 64)
 	at, e3 := strconv.ParseInt(field("at"), 10, 64)
 	on := field("on")
 	if e1 != nil || e2 != nil || e3 != nil || at <= 0 || (on != "1" && on != "0") {
 		return interaction.Event{}, interaction.ErrGap
 	}
-	return interaction.Event{ID: msg.ID, Prev: field("prev"), Actor: actor, Target: video, At: time.UnixMicro(at).UTC(), On: on == "1"}, nil
+	return interaction.Event{ID: msg.ID, Prev: field("prev"), Actor: actor, Target: target, At: time.UnixMicro(at).UTC(), On: on == "1"}, nil
 }
 func (s State) Read(ctx context.Context, p interaction.Progress) ([]interaction.Event, error) {
 	k := s.prefix(p.PartitionID)

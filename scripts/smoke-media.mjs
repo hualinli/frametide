@@ -367,6 +367,8 @@ try {
     for (let attempt = 0; attempt < 60; attempt++) {
       await following()
       const stats = await (await fetch(process.env.FT_TEST_METRICS_URL)).text()
+      assert.ok(stats.includes("frametide_comment_like_mutations_total{"))
+      assert.ok(stats.includes("frametide_like_mutations_total{"))
       if (/frametide_following_reads_total\{path="hybrid"\} [1-9]/.test(stats)) {
         hybrid = true
         break

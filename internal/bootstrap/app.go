@@ -215,18 +215,19 @@ func run(lifetime context.Context, worker bool, project string) error {
 	comments := commentpg.New(db)
 	commentLikes := interactionpg.NewComments(db)
 	commentState := state.State{Client: rdb, Kind: interaction.CommentLikes}
-	view := comment.Discussion{DB: comments, Likes: interaction.Engine{DB: commentLikes, Online: commentState}}
-	httpapi.RegisterComments(api, comment.Service{DB: comments, IDs: ids}, view, middleware.RequireSession(sessions, metrics))
-	httpapi.RegisterWatch(api, watch.Service{DB: watchpg.New(db), Sink: watch.Kafka{Client: producer}}, videos, middleware.RequireSession(sessions, metrics), metrics.Registry)
 	interactions := interactionpg.New(db)
 	observe, stopObserve := context.WithCancel(lifetime)
 	defer stopObserve()
 	commentState.Observe(observe, commentLikes, metrics.Registry)
-	state.State{Client: rdb}.Observe(observe, interactions, metrics.Registry)
+	videoState := state.State{Client: rdb}
+	videoState.Observe(observe, interactions, metrics.Registry)
+	view := comment.Discussion{DB: comments, Likes: interaction.Engine{DB: commentLikes, Online: commentState}}
+	httpapi.RegisterComments(api, comment.Service{DB: comments, IDs: ids}, view, middleware.RequireSession(sessions, metrics))
+	httpapi.RegisterWatch(api, watch.Service{DB: watchpg.New(db), Sink: watch.Kafka{Client: producer}}, videos, middleware.RequireSession(sessions, metrics), metrics.Registry)
 	following.Observe = metrics.WatchFeed(observe, pool)
 	interactive := interaction.Service{
 		Favorites: interaction.Favorites{DB: interactions, IDs: ids},
-		Likes:     interaction.Likes{DB: interactions, Online: state.State{Client: rdb}},
+		Likes:     interaction.Likes{DB: interactions, Online: videoState},
 		Reader:    interactions, Counts: countcache.Cache{Client: cache, DB: interactions},
 	}
 	httpapi.RegisterInteractions(api, interactive, videos, middleware.RequireSession(sessions, metrics))

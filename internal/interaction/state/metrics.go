@@ -17,14 +17,16 @@ type Positions interface {
 
 // Sample from the API, so a dead worker cannot mask its own backlog.
 // Never query Postgres or Redis on the Prometheus scrape path.
-func (s State) Observe(ctx context.Context, db Positions, reg prometheus.Registerer) {
+func (s *State) Observe(ctx context.Context, db Positions, reg prometheus.Registerer) {
+	prefix := "frametide_like_"
 	if s.Kind == interaction.CommentLikes {
-		reg = prometheus.WrapRegistererWithPrefix("comment_", reg)
+		prefix = "frametide_comment_like_"
 	}
-	length := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "frametide_like_stream_entries", Help: "Retained stream entries, including the committed anchor."}, []string{"partition"})
-	lag := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "frametide_like_oldest_seconds", Help: "Age of first entry after the sampled committed cursor."}, []string{"partition"})
-	sampled := prometheus.NewGauge(prometheus.GaugeOpts{Name: "frametide_like_sample_timestamp_seconds", Help: "Last successful progress sample."})
-	reg.MustRegister(length, lag, sampled)
+	length := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: prefix + "stream_entries", Help: "Retained stream entries, including the committed anchor."}, []string{"partition"})
+	lag := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: prefix + "oldest_seconds", Help: "Age of first entry after the sampled committed cursor."}, []string{"partition"})
+	sampled := prometheus.NewGauge(prometheus.GaugeOpts{Name: prefix + "sample_timestamp_seconds", Help: "Last successful progress sample."})
+	s.writes = prometheus.NewCounterVec(prometheus.CounterOpts{Name: prefix + "mutations_total", Help: "Lua mutation attempts including revision retries."}, []string{"partition", "result"})
+	reg.MustRegister(length, lag, sampled, s.writes)
 	go func() {
 		tick := time.NewTicker(5 * time.Second)
 		defer tick.Stop()
