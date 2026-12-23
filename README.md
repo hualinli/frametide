@@ -10,7 +10,7 @@
 make dev
 ```
 
-首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务、首次公开发布及观看行为主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz、`media-worker`、`interaction-worker`、`relay`、`feed-worker` 和 `watch-worker` 六个进程。API 和媒体 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
+首次启动会生成权限为 600 的本地 `.env`，启动 PostgreSQL、Redis、Kafka 和 RustFS，使用 golang-migrate 应用 [SQL 迁移](db/migrations)，创建媒体任务、首次公开发布、评论删除及观看行为主题并准备 FFprobe 和 FFmpeg 镜像。脚本同时启动 Hertz、`media-worker`、视频与评论两个 `interaction-worker`、`relay`、`comment-cleaner`、`feed-worker` 和 `watch-worker` 八个进程。API 和媒体 Worker 的雪花节点默认分别是 0 和 1，部署多实例时分别配置独立的 FT_NODE_ID 和 FT_WORKER_NODE_ID。默认只监听本机。API 地址为 `http://127.0.0.1:8080`，PostgreSQL 和 Redis 的宿主端口分别为 `15432` 和 `16379`。数据卷保留时也要保留对应的 `.env`。
 
 ### 打开前端
 
@@ -38,7 +38,7 @@ npm run dev
 
 ### 评论与回复
 
-执行 `make dev` 会应用 000009_comments 迁移。短视频侧边、公开作品卡片和详情页都提供评论入口。游客可查看最新、热门与楼内回复；登录后可以发表、回复、点赞或删除自己的评论。作品作者可移除本作品的评论。详见 [M9 设计](docs/m9.md) 和 [API](docs/api.md#m9-评论与回复)。
+从同步评论版升级时，先停止旧 API、Relay 和互动 Worker，再执行 `make dev` 应用至 000010_like_targets，前端也要同步更新。详见[升级和回滚](docs/async-comment-likes.md#升级和回滚)。短视频侧边、公开作品卡片和详情页都提供评论入口。游客可查看最新、热门与楼内回复；登录后可以发表、回复、点赞或删除自己的评论。作品作者可移除本作品的评论。详见 [M9 设计](docs/m9.md) 和 [API](docs/api.md#m9-评论与回复)。
 
 ### 播放统计与观看历史
 
@@ -56,7 +56,7 @@ npm run dev
 
 登录后从发现页或详情页点赞、选择多个收藏夹。通过 [我的点赞](http://127.0.0.1:5173/#library/likes) 和 [全部收藏](http://127.0.0.1:5173/#library/favorites) 管理私人列表。主页获赞包含未删除的私密作品。
 
-从 M4 升级请先停止旧版写入进程，用 `make dev` 应用 000006 迁移并启动三个进程。迁移会锁定关注与作品表以回填历史计数。原 redis 保留数据卷，承担 State 角色，新增 redis-cache 对应宿主 16380。独立部署请分别设置 FT_REDIS_URL、FT_REDIS_CACHE_URL。运行时只启动一个互动 Worker，若手动运行则使用 `make interaction-worker`。详见 [M5 运行与对账](docs/m5.md) 和 [API](docs/api.md#m5-互动接口)。
+从 M4 升级请先停止旧版写入进程，用 `make dev` 应用 000006 迁移并启动开发服务。迁移会锁定关注与作品表以回填历史计数。原 redis 保留数据卷，承担 State 角色，新增 redis-cache 对应宿主 16380。独立部署请分别设置 FT_REDIS_URL、FT_REDIS_CACHE_URL。每类点赞启动一个 Worker，分别使用 `make interaction-worker` 和 `make comment-like-worker`。详见 [M5 运行与对账](docs/m5.md) 和 [API](docs/api.md#m5-互动接口)。
 
 ### 关注流
 
