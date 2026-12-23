@@ -9,14 +9,15 @@ import (
 	"frametide/internal/interaction/state"
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestLikeProjection(t *testing.T) {
-	db := interactionDB(t)
+func likeRedis(t *testing.T) *redis.Client {
+	t.Helper()
 	ctx := t.Context()
 	secret := uuid.NewString()
 	raw, err := exec.Command("docker", "run", "--rm", "-d", "-p", "127.0.0.1::6379", "redis:8.10.2-alpine", "redis-server", "--requirepass", secret).Output()
@@ -30,10 +31,16 @@ func TestLikeProjection(t *testing.T) {
 	addr, err := exec.Command("docker", "port", container, "6379/tcp").Output()
 	ok(t, err)
 	client := redis.NewClient(&redis.Options{Addr: strings.TrimSpace(string(addr)), Password: secret})
-	defer client.Close()
+	t.Cleanup(func() { client.Close() })
 	for i := 0; i < 50 && client.Ping(ctx).Err() != nil; i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
+	return client
+}
+func TestLikeProjection(t *testing.T) {
+	db := interactionDB(t)
+	ctx := t.Context()
+	client := likeRedis(t)
 	store := postgres.New(db)
 	online := state.State{Client: client}
 	stats := cache.Cache{Client: client, DB: store}
@@ -140,4 +147,101 @@ func TestLikeProjection(t *testing.T) {
 	if _, e = store.Apply(ctx, p, before); !errors.Is(e, interaction.ErrGap) {
 		t.Fatal(e)
 	}
+}
+
+func TestCommentProjection(t *testing.T) {
+	db := interactionDB(t)
+	ctx := t.Context()
+	ddl, e := os.ReadFile("../db/migrations/000009_comments.up.sql")
+	ok(t, e)
+	ok(t, db.Exec(string(ddl)).Error)
+	ok(t, db.Exec("INSERT INTO comments(id,video_id,author_id,request_id,body,likes,created_at) SELECT i,11,1,gen_random_uuid(),'text',0,now() FROM unnest(ARRAY[1,2,17]) i").Error)
+	client := likeRedis(t)
+	queue := state.State{Client: client, Kind: interaction.CommentLikes}
+	store := postgres.NewComments(db)
+	video := postgres.New(db)
+	_, e = video.Claim(ctx)
+	ok(t, e)
+	v, e := video.Position(ctx, 1)
+	ok(t, e)
+	parts, e := store.Claim(ctx)
+	ok(t, e)
+	for _, p := range parts {
+		ok(t, queue.Init(ctx, p))
+	}
+	old, e := store.Position(ctx, 1)
+	ok(t, e)
+	_, e = store.Claim(ctx)
+	ok(t, e)
+	current, e := video.Position(ctx, 1)
+	ok(t, e)
+	if v != current {
+		t.Fatal("comment claim fenced video")
+	}
+	engine := interaction.Engine{DB: store, Online: queue}
+	set := func(actor, id int64, on bool, key uuid.UUID) bool {
+		t.Helper()
+		res, e := engine.Set(ctx, actor, id, on, key)
+		ok(t, e)
+		return res.Changed
+	}
+	op := uuid.New()
+	if !set(2, 1, true, op) || set(2, 1, true, op) {
+		t.Fatal("duplicate")
+	}
+	set(2, 2, true, uuid.New())
+	set(2, 17, true, uuid.New())
+	set(3, 1, true, uuid.New())
+	set(3, 1, false, uuid.New())
+	values, e := engine.States(ctx, 2, []int64{1, 2, 17})
+	ok(t, e)
+	if !values[1] || !values[2] || !values[17] {
+		t.Fatal(values)
+	}
+	events, e := queue.Read(ctx, old)
+	ok(t, e)
+	if _, e = store.Apply(ctx, old, events); !errors.Is(e, interaction.ErrFenced) {
+		t.Fatal(e)
+	}
+	p, e := store.Position(ctx, 1)
+	ok(t, e)
+	ok(t, db.Exec("UPDATE comments SET deleted_at=now() WHERE id=17").Error)
+	set(2, 1, false, uuid.New())
+	apply := func() {
+		t.Helper()
+		_, e := store.Apply(ctx, p, events)
+		ok(t, e)
+		if _, e = store.Apply(ctx, p, events); !errors.Is(e, interaction.ErrFenced) {
+			t.Fatal("duplicate batch", e)
+		}
+		p.Committed = events[len(events)-1].ID
+		ok(t, queue.Cleanup(ctx, p))
+	}
+	apply()
+	verify := func(want int) {
+		t.Helper()
+		var n, likes int
+		ok(t, db.Raw("SELECT count(*) FROM comment_likes").Scan(&n).Error)
+		ok(t, db.Raw("SELECT likes FROM comments WHERE id=1").Scan(&likes).Error)
+		if n != want || likes != want {
+			t.Fatal(n, likes, want)
+		}
+	}
+	verify(1)
+	values, e = engine.States(ctx, 2, []int64{1, 2})
+	ok(t, e)
+	if values[1] || !values[2] {
+		t.Fatal("stale cleanup", values)
+	}
+	events, e = queue.Read(ctx, p)
+	ok(t, e)
+	apply()
+	verify(0)
+	p, e = store.Position(ctx, 2)
+	ok(t, e)
+	events, e = queue.Read(ctx, p)
+	ok(t, e)
+	ok(t, db.Exec("UPDATE comments SET deleted_at=now() WHERE id=2").Error)
+	apply()
+	verify(0)
 }
