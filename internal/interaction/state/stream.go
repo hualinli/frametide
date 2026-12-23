@@ -21,7 +21,7 @@ if #last>0 and last[1][1]==tail then return 1 end
 return 0`)
 
 func (s State) Init(ctx context.Context, p interaction.Progress) error {
-	k := prefix(p.PartitionID)
+	k := s.prefix(p.PartitionID)
 	ok, e := initTail.Run(ctx, s.Client, []string{k + "stream", k + "tail"}, p.Committed).Int()
 	if e != nil {
 		return e
@@ -31,19 +31,19 @@ func (s State) Init(ctx context.Context, p interaction.Progress) error {
 	}
 	return nil
 }
-func parse(msg redis.XMessage) (interaction.Event, error) {
+func (s State) parse(msg redis.XMessage) (interaction.Event, error) {
 	field := func(key string) string { v, _ := msg.Values[key].(string); return v }
 	actor, e1 := strconv.ParseInt(field("actor"), 10, 64)
-	video, e2 := strconv.ParseInt(field("video"), 10, 64)
+	video, e2 := strconv.ParseInt(field(s.Kind.String()), 10, 64)
 	at, e3 := strconv.ParseInt(field("at"), 10, 64)
 	on := field("on")
 	if e1 != nil || e2 != nil || e3 != nil || at <= 0 || (on != "1" && on != "0") {
 		return interaction.Event{}, interaction.ErrGap
 	}
-	return interaction.Event{ID: msg.ID, Prev: field("prev"), Actor: actor, Video: video, At: time.UnixMicro(at).UTC(), On: on == "1"}, nil
+	return interaction.Event{ID: msg.ID, Prev: field("prev"), Actor: actor, Target: video, At: time.UnixMicro(at).UTC(), On: on == "1"}, nil
 }
 func (s State) Read(ctx context.Context, p interaction.Progress) ([]interaction.Event, error) {
-	k := prefix(p.PartitionID)
+	k := s.prefix(p.PartitionID)
 	msgs, e := s.Client.XRangeN(ctx, k+"stream", p.Committed, "+", interaction.Batch+1).Result()
 	if e != nil {
 		return nil, e
@@ -59,12 +59,12 @@ func (s State) Read(ctx context.Context, p interaction.Progress) ([]interaction.
 	}
 	out := make([]interaction.Event, min(len(msgs), interaction.Batch))
 	for i := range out {
-		out[i], e = parse(msgs[i])
+		out[i], e = s.parse(msgs[i])
 		if e != nil {
 			return nil, e
 		}
 	}
-	return out, interaction.Validate(p, out)
+	return out, s.Kind.Validate(p, out)
 }
 
 const clear = `
@@ -76,7 +76,7 @@ func (s State) Cleanup(ctx context.Context, p interaction.Progress) error {
 	if p.Committed == "0-0" {
 		return nil
 	}
-	stream := prefix(p.PartitionID) + "stream"
+	stream := s.prefix(p.PartitionID) + "stream"
 	for {
 		rows, e := s.Client.XRangeN(ctx, stream, "-", p.Committed, interaction.Batch+1).Result()
 		if e != nil {
@@ -87,12 +87,12 @@ func (s State) Cleanup(ctx context.Context, p interaction.Progress) error {
 		}
 		_, e = s.Client.Pipelined(ctx, func(pipe redis.Pipeliner) error {
 			for _, msg := range rows {
-				r, err := parse(msg)
+				r, err := s.parse(msg)
 				if err != nil {
 					return err
 				}
 				marker := flag(r.On) + ":" + r.ID + ":" + strconv.FormatInt(r.At.UnixMicro(), 10)
-				pipe.Eval(ctx, clear, []string{keys(r.Actor)[2]}, r.Video, marker)
+				pipe.Eval(ctx, clear, []string{s.keys(r.Actor, p.PartitionID)[2]}, r.Target, marker)
 			}
 			return nil
 		})

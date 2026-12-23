@@ -13,16 +13,24 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-type State struct{ Client *redis.Client }
+type State struct {
+	Client *redis.Client
+	Kind   interaction.Kind
+}
 
-func prefix(p int) string { return fmt.Sprintf("ft:like:{%d}:e%d:", p, interaction.Epoch) }
-func keys(actor int64) []string {
-	k := prefix(interaction.Partition(actor))
+func (s State) prefix(p int) string {
+	if s.Kind == interaction.CommentLikes {
+		return fmt.Sprintf("ft:comment-like:{%d}:e%d:", p, interaction.Epoch)
+	}
+	return fmt.Sprintf("ft:like:{%d}:e%d:", p, interaction.Epoch)
+}
+func (s State) keys(actor int64, part int) []string {
+	k := s.prefix(part)
 	u := k + strconv.FormatInt(actor, 10) + ":"
 	return []string{k + "stream", k + "tail", u + "pending", u + "recent", u + "revision"}
 }
 
-var states = redis.NewScript(`
+const states = `
 local out={redis.call('GET',KEYS[5]) or '0-0'}
 if #ARGV==0 then return out end
 local overlay=redis.call('HMGET',KEYS[3],unpack(ARGV))
@@ -30,24 +38,75 @@ local recent=redis.call('ZMSCORE',KEYS[4],unpack(ARGV))
 for i=1,#ARGV do
  out[i+1]=overlay[i] and string.sub(overlay[i],1,1) or (recent[i] and '1' or '?')
 end
-return out`)
+return out`
 
 func (s State) States(ctx context.Context, actor int64, ids []int64) (map[int64]bool, string, error) {
-	args := make([]any, len(ids))
-	for i, id := range ids {
-		args[i] = id
+	var groups [interaction.Partitions][]int64
+	for _, id := range ids {
+		p := s.Kind.Route(actor, id)
+		groups[p] = append(groups[p], id)
 	}
-	r, err := states.Run(ctx, s.Client, keys(actor), args...).StringSlice()
+	// EVAL avoids NOSCRIPT retries inside a pipeline, including after Redis restart.
+	var cmds [interaction.Partitions]*redis.Cmd
+	_, err := s.Client.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		for p, g := range groups {
+			if len(g) == 0 && !(s.Kind == interaction.VideoLikes && p == interaction.Partition(actor)) {
+				continue
+			}
+			args := make([]any, len(g))
+			for i, v := range g {
+				args[i] = v
+			}
+			cmds[p] = pipe.Eval(ctx, states, s.keys(actor, p), args...)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, "", err
 	}
 	out := map[int64]bool{}
-	for i, v := range r[1:] {
-		if v != "?" {
-			out[ids[i]] = v == "1"
+	var revisions []string
+	for p, cmd := range cmds {
+		if cmd == nil {
+			continue
+		}
+		r, err := cmd.StringSlice()
+		if err != nil || len(r) != len(groups[p])+1 {
+			return nil, "", interaction.ErrGap
+		}
+		revisions = append(revisions, r[0])
+		for i, v := range r[1:] {
+			if v != "?" {
+				out[groups[p][i]] = v == "1"
+			}
 		}
 	}
-	return out, r[0], nil
+	return out, strings.Join(revisions, ","), nil
+}
+
+func (s State) Revision(ctx context.Context, actor int64, ids []int64) (string, error) {
+	var used [interaction.Partitions]bool
+	for _, id := range ids {
+		used[s.Kind.Route(actor, id)] = true
+	}
+	var keys []string
+	for p, v := range used {
+		if v {
+			keys = append(keys, s.keys(actor, p)[4])
+		}
+	}
+	vals, err := s.Client.MGet(ctx, keys...).Result()
+	if err != nil {
+		return "", err
+	}
+	revisions := make([]string, len(vals))
+	for i, v := range vals {
+		revisions[i] = "0-0"
+		if v != nil {
+			revisions[i] = v.(string)
+		}
+	}
+	return strings.Join(revisions, ","), nil
 }
 
 // Compare the per-user revision after a possible SQL read. Stream IDs never
@@ -72,7 +131,7 @@ end
 local prev=redis.call('GET',KEYS[2])
 if not prev or redis.call('XLEN',KEYS[1])>=100000 or
  (redis.call('HLEN',KEYS[3])>=2048 and redis.call('HEXISTS',KEYS[3],ARGV[3])==0) then return -3 end
-local id=redis.call('XADD',KEYS[1],'*','prev',prev,'actor',ARGV[2],'video',ARGV[3],'on',ARGV[4],'at',ARGV[6])
+local id=redis.call('XADD',KEYS[1],'*','prev',prev,'actor',ARGV[2],ARGV[7],ARGV[3],'on',ARGV[4],'at',ARGV[6])
 redis.call('SET',KEYS[2],id)
 redis.call('HSET',KEYS[3],ARGV[3],ARGV[4]..':'..id..':'..ARGV[6])
 if ARGV[4]=='1' then
@@ -91,9 +150,9 @@ func flag(on bool) string {
 	return "0"
 }
 func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen, op string) (bool, error) {
-	k := keys(actor)
+	k := s.keys(actor, s.Kind.Route(actor, id))
 	k = append(k, k[4]+":"+op)
-	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro()).Int()
+	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String()).Int()
 	if e != nil {
 		return false, apperr.LikeBusy
 	}
@@ -110,7 +169,7 @@ func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen,
 	return false, apperr.LikeBusy
 }
 func (s State) Pending(ctx context.Context, actor int64) (map[int64]interaction.Event, error) {
-	data, e := s.Client.HGetAll(ctx, keys(actor)[2]).Result()
+	data, e := s.Client.HGetAll(ctx, s.keys(actor, interaction.Partition(actor))[2]).Result()
 	if e != nil {
 		return nil, e
 	}
@@ -125,7 +184,7 @@ func (s State) Pending(ctx context.Context, actor int64) (map[int64]interaction.
 		if err != nil {
 			return nil, err
 		}
-		out[id] = interaction.Event{Actor: actor, Video: id, On: p[0] == "1", ID: p[1], At: time.UnixMicro(at).UTC()}
+		out[id] = interaction.Event{Actor: actor, Target: id, On: p[0] == "1", ID: p[1], At: time.UnixMicro(at).UTC()}
 	}
 	return out, nil
 }

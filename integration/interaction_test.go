@@ -24,7 +24,7 @@ func interactionDB(t *testing.T) *gorm.DB {
 		t.Skip("set FT_TEST_UPLOADS=1 for disposable PostgreSQL")
 	}
 	db := temporaryDB(t)
-	for _, name := range []string{"000002_media", "000003_video", "000004_covers", "000005_social", "000006_interactions"} {
+	for _, name := range []string{"000002_media", "000003_video", "000004_covers", "000005_social", "000006_interactions", "000010_like_targets"} {
 		data, err := os.ReadFile("../db/migrations/" + name + ".up.sql")
 		ok(t, err)
 		ok(t, db.Exec(string(data)).Error)

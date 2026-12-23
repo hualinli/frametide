@@ -13,9 +13,9 @@ import (
 	"frametide/internal/interaction"
 )
 
-type Store struct{ db *gorm.DB }
+type Store struct{ Cursors }
 
-func New(db *gorm.DB) *Store { return &Store{db} }
+func New(db *gorm.DB) *Store { return &Store{Cursors{db, interaction.VideoLikes}} }
 
 type folders struct{ db *gorm.DB }
 

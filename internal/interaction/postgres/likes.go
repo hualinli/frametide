@@ -28,29 +28,6 @@ func (s *Store) Liked(ctx context.Context, actor int64, ids []int64) (map[int64]
 func (s *Store) Likes(ctx context.Context, actor int64, p interaction.Page) ([]interaction.Entry, error) {
 	return history(s.db.WithContext(ctx).Table("video_likes").Where("user_id=?", actor), p)
 }
-func (s *Store) Claim(ctx context.Context) ([]interaction.Progress, error) {
-	var rows []interaction.Progress
-	err := s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
-		if err := db.Raw("UPDATE like_progress SET fence=fence+1 RETURNING *").Scan(&rows).Error; err != nil {
-			return err
-		}
-		if len(rows) != interaction.Partitions {
-			return interaction.ErrGap
-		}
-		for _, p := range rows {
-			if p.Epoch != interaction.Epoch || p.PartitionID < 0 || p.PartitionID >= interaction.Partitions {
-				return interaction.ErrGap
-			}
-		}
-		return nil
-	})
-	return rows, err
-}
-func (s *Store) Position(ctx context.Context, id int) (interaction.Progress, error) {
-	var p interaction.Progress
-	err := s.db.WithContext(ctx).Table("like_progress").Where("partition_id=?", id).Take(&p).Error
-	return p, err
-}
 
 type pair struct{ UserID, VideoID int64 }
 type likeRow struct {
@@ -62,28 +39,24 @@ func (s *Store) Apply(ctx context.Context, p interaction.Progress, events []inte
 	if len(events) == 0 {
 		return nil, nil
 	}
-	if err := interaction.Validate(p, events); err != nil {
+	if err := interaction.VideoLikes.Validate(p, events); err != nil {
 		return nil, err
 	}
 	last := make(map[pair]interaction.Event)
 	var tuples [][]any
 	var ids []int64
 	for _, e := range events {
-		key := pair{e.Actor, e.Video}
+		key := pair{e.Actor, e.Target}
 		if _, ok := last[key]; !ok {
-			tuples = append(tuples, []any{e.Actor, e.Video})
-			ids = append(ids, e.Video)
+			tuples = append(tuples, []any{e.Actor, e.Target})
+			ids = append(ids, e.Target)
 		}
 		last[key] = e
 	}
 	var snapshots []counter.Snapshot
 	err := s.db.WithContext(ctx).Transaction(func(db *gorm.DB) error {
-		r := db.Exec(`UPDATE like_progress SET committed=? WHERE partition_id=? AND epoch=? AND fence=? AND committed=?`, events[len(events)-1].ID, p.PartitionID, p.Epoch, p.Fence, p.Committed)
-		if r.Error != nil {
-			return r.Error
-		}
-		if r.RowsAffected != 1 {
-			return interaction.ErrFenced
+		if err := s.advance(db, p, events[len(events)-1].ID); err != nil {
+			return err
 		}
 		// Share locks serialize with deletion, not with other consumers. Update all
 		// video counters in ID order, then all authors in ID order.
@@ -107,13 +80,13 @@ func (s *Store) Apply(ctx context.Context, p interaction.Progress, events []inte
 		changes := map[int64]int64{}
 		for k, e := range last {
 			if e.On {
-				insert = append(insert, likeRow{e.Actor, e.Video, e.At})
+				insert = append(insert, likeRow{e.Actor, e.Target, e.At})
 				if !known[k] {
-					changes[e.Video]++
+					changes[e.Target]++
 				}
 			} else if known[k] {
-				remove = append(remove, []any{e.Actor, e.Video})
-				changes[e.Video]--
+				remove = append(remove, []any{e.Actor, e.Target})
+				changes[e.Target]--
 			}
 		}
 		if len(insert) > 0 {
@@ -219,10 +192,4 @@ func (s *Store) Snapshots(ctx context.Context, ids []int64) ([]counter.Snapshot,
 	var rows []counter.Snapshot
 	err := s.db.WithContext(ctx).Table("video_like_counts").Where("video_id IN ?", ids).Find(&rows).Error
 	return rows, failure(err)
-}
-
-func (s *Store) Positions(ctx context.Context) ([]interaction.Progress, error) {
-	var rows []interaction.Progress
-	err := s.db.WithContext(ctx).Table("like_progress").Find(&rows).Error
-	return rows, err
 }

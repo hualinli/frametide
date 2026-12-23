@@ -18,6 +18,9 @@ type Positions interface {
 // Sample from the API, so a dead worker cannot mask its own backlog.
 // Never query Postgres or Redis on the Prometheus scrape path.
 func (s State) Observe(ctx context.Context, db Positions, reg prometheus.Registerer) {
+	if s.Kind == interaction.CommentLikes {
+		reg = prometheus.WrapRegistererWithPrefix("comment_", reg)
+	}
 	length := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "frametide_like_stream_entries", Help: "Retained stream entries, including the committed anchor."}, []string{"partition"})
 	lag := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "frametide_like_oldest_seconds", Help: "Age of first entry after the sampled committed cursor."}, []string{"partition"})
 	sampled := prometheus.NewGauge(prometheus.GaugeOpts{Name: "frametide_like_sample_timestamp_seconds", Help: "Last successful progress sample."})
@@ -48,7 +51,7 @@ func (s State) sample(ctx context.Context, db Positions, length, lag *prometheus
 	head := make([]*redis.XMessageSliceCmd, len(parts))
 	_, err = s.Client.Pipelined(ctx, func(pipe redis.Pipeliner) error {
 		for i, p := range parts {
-			key := prefix(p.PartitionID) + "stream"
+			key := s.prefix(p.PartitionID) + "stream"
 			size[i] = pipe.XLen(ctx, key)
 			head[i] = pipe.XRangeN(ctx, key, "("+p.Committed, "+", 1)
 		}
@@ -62,7 +65,7 @@ func (s State) sample(ctx context.Context, db Positions, length, lag *prometheus
 		length.WithLabelValues(label).Set(float64(size[i].Val()))
 		age := 0.0
 		if rows := head[i].Val(); len(rows) > 0 {
-			e, err := parse(rows[0])
+			e, err := s.parse(rows[0])
 			if err != nil {
 				return false
 			}

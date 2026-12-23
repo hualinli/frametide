@@ -19,11 +19,31 @@ const Batch = 500
 
 func Partition(actor int64) int { return counter.Shard(actor) % Partitions }
 
+type Kind uint8
+
+const (
+	VideoLikes Kind = iota
+	CommentLikes
+)
+
+func (k Kind) String() string {
+	if k == CommentLikes {
+		return "comment"
+	}
+	return "video"
+}
+func (k Kind) Route(actor, target int64) int {
+	if k == CommentLikes {
+		return Partition(target)
+	}
+	return Partition(actor)
+}
+
 type Event struct {
-	ID, Prev     string
-	Actor, Video int64
-	On           bool
-	At           time.Time
+	ID, Prev      string
+	Actor, Target int64
+	On            bool
+	At            time.Time
 }
 type Progress struct {
 	PartitionID  int
@@ -41,7 +61,7 @@ func streamID(id string) (uint64, uint64, bool) {
 	n, f := strconv.ParseUint(b, 10, 64)
 	return m, n, found && e == nil && f == nil
 }
-func Validate(p Progress, rows []Event) error {
+func (k Kind) Validate(p Progress, rows []Event) error {
 	prev := p.Committed
 	ms, seq, ok := streamID(prev)
 	if p.Epoch != Epoch || !ok {
@@ -49,7 +69,7 @@ func Validate(p Progress, rows []Event) error {
 	}
 	for _, r := range rows {
 		m, s, valid := streamID(r.ID)
-		if !valid || r.Prev != prev || m < ms || m == ms && s <= seq || r.Actor <= 0 || r.Video <= 0 || r.At.IsZero() || Partition(r.Actor) != p.PartitionID {
+		if !valid || r.Prev != prev || m < ms || m == ms && s <= seq || r.Actor <= 0 || r.Target <= 0 || r.At.IsZero() || k.Route(r.Actor, r.Target) != p.PartitionID {
 			return ErrGap
 		}
 		prev, ms, seq = r.ID, m, s
@@ -57,14 +77,21 @@ func Validate(p Progress, rows []Event) error {
 	return nil
 }
 
+type Relations interface {
+	Liked(context.Context, int64, []int64) (map[int64]bool, error)
+}
 type History interface {
 	Public(context.Context, int64) (bool, error)
-	Liked(context.Context, int64, []int64) (map[int64]bool, error)
+	Relations
 	Likes(context.Context, int64, Page) ([]Entry, error)
 }
-type Online interface {
+type WriteState interface {
+	Revision(context.Context, int64, []int64) (string, error)
 	States(context.Context, int64, []int64) (map[int64]bool, string, error)
 	Mutate(context.Context, int64, int64, bool, bool, string, string) (bool, error)
+}
+type Online interface {
+	WriteState
 	Pending(context.Context, int64) (map[int64]Event, error)
 }
 type Likes struct {
@@ -72,8 +99,20 @@ type Likes struct {
 	Online Online
 }
 
+// Engine shares the revision-checked read and write paths across targets.
+// The caller checks visibility before Set.
+type Engine struct {
+	DB     Relations
+	Online WriteState
+}
+
+func (s Likes) engine() Engine { return Engine{s.DB, s.Online} }
+func (s Likes) States(ctx context.Context, actor int64, ids []int64) (map[int64]bool, error) {
+	return s.engine().States(ctx, actor, ids)
+}
+
 // A state absent from both the overlay and the bounded ZSet is unknown.
-func (s Likes) resolve(ctx context.Context, actor int64, ids []int64) (map[int64]bool, string, error) {
+func (s Engine) resolve(ctx context.Context, actor int64, ids []int64) (map[int64]bool, string, error) {
 	states, gen, err := s.Online.States(ctx, actor, ids)
 	if err != nil {
 		return nil, "", apperr.LikeBusy
@@ -95,7 +134,7 @@ func (s Likes) resolve(ctx context.Context, actor int64, ids []int64) (map[int64
 	}
 	return states, gen, nil
 }
-func (s Likes) States(ctx context.Context, actor int64, ids []int64) (map[int64]bool, error) {
+func (s Engine) States(ctx context.Context, actor int64, ids []int64) (map[int64]bool, error) {
 	if actor == 0 || len(ids) == 0 {
 		return map[int64]bool{}, nil
 	}
@@ -104,7 +143,7 @@ func (s Likes) States(ctx context.Context, actor int64, ids []int64) (map[int64]
 		if err != nil {
 			return nil, err
 		}
-		_, current, err := s.Online.States(ctx, actor, nil)
+		current, err := s.Online.Revision(ctx, actor, ids)
 		if err != nil {
 			return nil, apperr.LikeBusy
 		}
@@ -132,6 +171,12 @@ func (s Likes) Set(ctx context.Context, actor, id int64, on bool, op uuid.UUID) 
 		if !yes {
 			return Result{}, apperr.NotFound
 		}
+	}
+	return s.engine().Set(ctx, actor, id, on, op)
+}
+func (s Engine) Set(ctx context.Context, actor, id int64, on bool, op uuid.UUID) (Result, error) {
+	if actor <= 0 || id <= 0 || op == uuid.Nil {
+		return Result{}, apperr.InvalidOperation
 	}
 	for range 6 {
 		current, gen, err := s.resolve(ctx, actor, []int64{id})
