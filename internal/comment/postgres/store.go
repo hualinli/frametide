@@ -12,6 +12,8 @@ import (
 	"frametide/internal/apperr"
 	"frametide/internal/comment"
 	counts "frametide/internal/counter/postgres"
+	"frametide/internal/outbox"
+	outboxpg "frametide/internal/outbox/postgres"
 	"frametide/internal/video"
 )
 
@@ -106,9 +108,6 @@ func (t tx) Remove(c comment.Comment, now time.Time) error {
 	if r.RowsAffected != 1 {
 		return apperr.CommentConflict
 	}
-	if err := t.db.Exec("DELETE FROM comment_likes WHERE comment_id=?", c.ID).Error; err != nil {
-		return err
-	}
 	return counts.Comment(t.db, c.VideoID, c.RootID, c.AuthorID, false)
 }
 
@@ -117,4 +116,17 @@ func (s *Store) Visible(ctx context.Context, video, id int64) (bool, error) {
 	err := s.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM comments c JOIN videos v ON v.id=c.video_id
  WHERE c.id=? AND c.video_id=? AND c.deleted_at IS NULL AND v.status='published' AND v.visibility='public' AND v.moderation='normal')`, id, video).Scan(&visible).Error
 	return visible, failure(err)
+}
+
+func (t tx) Append(ctx context.Context, event outbox.Event) error {
+	return outboxpg.Append(ctx, t.db, event)
+}
+
+// The deletion flag is irreversible. Rechecking it here protects live comments
+// even if a malformed message carries a valid comment ID.
+func (s *Store) PurgeBatch(ctx context.Context, id int64, limit int) (int64, error) {
+	r := s.db.WithContext(ctx).Exec(`DELETE FROM comment_likes WHERE comment_id=? AND user_id IN (
+ SELECT user_id FROM comment_likes WHERE comment_id=? ORDER BY user_id LIMIT ?)
+ AND EXISTS (SELECT 1 FROM comments WHERE id=? AND deleted_at IS NOT NULL)`, id, id, limit, id)
+	return r.RowsAffected, r.Error
 }

@@ -9,6 +9,8 @@ import (
 
 	"github.com/twmb/franz-go/pkg/kgo"
 
+	"frametide/internal/comment"
+	commentpg "frametide/internal/comment/postgres"
 	"frametide/internal/outbox"
 	"frametide/internal/outbox/kafka"
 	outboxpg "frametide/internal/outbox/postgres"
@@ -45,6 +47,23 @@ func RunRelay(ctx context.Context) error {
 		return err
 	}
 	defer client.Close()
-	publisher := kafka.Publisher{Client: client, Routes: map[string]string{video.FirstPublished: publicationTopic}}
+	publisher := kafka.Publisher{Client: client, Routes: map[string]string{video.FirstPublished: publicationTopic, comment.Deleted: cleanupTopic}}
 	return (outbox.Relay{Store: outboxpg.New(db), Publisher: publisher, Batch: batch, Poll: time.Duration(ms) * time.Millisecond}).Run(ctx)
+}
+
+const cleanupTopic = "frametide.comment.deleted"
+
+func RunCommentCleaner(ctx context.Context) error {
+	db, pool, err := openDB(databaseURL(), monitor.New())
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	client, err := kgo.NewClient(kgo.SeedBrokers(brokers()...), kgo.ConsumerGroup("frametide-comment-cleaner-v1"), kgo.ConsumeTopics(cleanupTopic), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
+	if err != nil {
+		return err
+	}
+	defer client.CloseAllowingRebalance()
+	cleaner := comment.Cleaner{Store: commentpg.New(db)}
+	return kafka.Consume(ctx, client, cleaner.Handle)
 }

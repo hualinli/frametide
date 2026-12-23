@@ -12,7 +12,7 @@ stop_workers() {
 }
 trap stop_workers EXIT
 trap 'exit 0' INT TERM
-for app in media-worker interaction-worker relay feed-worker watch-worker; do
+for app in media-worker interaction-worker relay comment-cleaner feed-worker watch-worker; do
     "./bin/$app" &
     workers="$workers $!"
 done

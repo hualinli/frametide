@@ -1,6 +1,6 @@
 .PHONY: dev init up migrate run down test test-redis smoke monitor monitor-down kafka kafka-down kafka-smoke media-up worker interaction-worker feed-up relay feed-worker watch-up watch-worker
 
-dev: migrate media-up feed-up watch-up
+dev: migrate media-up feed-up watch-up comment-up
 	@./scripts/dev.sh
 
 init: .env
@@ -83,3 +83,12 @@ watch-up: kafka
 
 watch-worker: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/watch-worker
+
+.PHONY: comment-up comment-cleaner
+comment-up: kafka
+	@docker compose --profile kafka exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+		--bootstrap-server kafka:29092 --create --if-not-exists --topic frametide.comment.deleted \
+		--partitions 3 --replication-factor 1
+
+comment-cleaner: init
+	@set -a; . ./.env; set +a; exec go run ./cmd/comment-cleaner

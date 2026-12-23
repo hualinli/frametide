@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"frametide/internal/apperr"
+	"frametide/internal/outbox"
 	"frametide/internal/platform/uow"
 )
 
@@ -21,6 +22,7 @@ type Comment struct {
 	CreatedAt, DeletedAt                    time.Time
 }
 type Tx interface {
+	outbox.Appender
 	LockActor(int64) error
 	PublicAuthor(int64) (int64, error)
 	Find(int64, uuid.UUID) (Comment, bool, error)
@@ -109,6 +111,14 @@ func (s Service) Remove(ctx context.Context, actor, video, id int64) error {
 		if !c.DeletedAt.IsZero() {
 			return nil
 		}
-		return tx.Remove(c, time.Now().UTC())
+		now := time.Now().UTC()
+		if err := tx.Remove(c, now); err != nil {
+			return err
+		}
+		eventID, err := s.IDs.Next()
+		if err != nil {
+			return err
+		}
+		return tx.Append(ctx, outbox.Event{ID: eventID, AggregateID: c.ID, EventType: Deleted, SchemaVersion: 1, Payload: []byte("{}"), CreatedAt: now})
 	})
 }

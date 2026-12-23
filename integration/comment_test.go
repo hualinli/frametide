@@ -1,7 +1,10 @@
 package integration
 
 import (
+	"encoding/json"
 	"errors"
+	"frametide/internal/outbox"
+	outboxpg "frametide/internal/outbox/postgres"
 	"os"
 	"testing"
 	"time"
@@ -20,6 +23,9 @@ import (
 func TestDiscussion(t *testing.T) {
 	db := interactionDB(t)
 	ctx := t.Context()
+	ddl, err := os.ReadFile("../db/migrations/000007_following.up.sql")
+	ok(t, err)
+	ok(t, db.Exec(string(ddl)).Error)
 	for _, ext := range []string{"up", "down", "up"} {
 		sql, e := os.ReadFile("../db/migrations/000009_comments." + ext + ".sql")
 		ok(t, e)
@@ -121,6 +127,28 @@ func TestDiscussion(t *testing.T) {
 	if !errors.Is(svc.Remove(ctx, 4, 11, root), apperr.NotFound) {
 		t.Fatal("unauthorized removal")
 	}
+	cleaner := comment.Cleaner{Store: store}
+	encode := func(event outbox.Event) []byte { b, err := json.Marshal(event); ok(t, err); return b }
+	count := func(want int) {
+		t.Helper()
+		var n int
+		ok(t, db.Raw("SELECT count(*) FROM comment_likes WHERE comment_id=?", root).Scan(&n).Error)
+		if n != want {
+			t.Fatal("relations", n, want)
+		}
+	}
+	ok(t, cleaner.Handle(ctx, encode(outbox.Event{ID: 1, EventType: comment.Deleted, SchemaVersion: 1, AggregateID: root})))
+	count(1)
+	ok(t, db.Exec("ALTER TABLE outbox_events RENAME TO unavailable_outbox").Error)
+	if err := svc.Remove(ctx, 1, 11, root); err == nil {
+		t.Fatal("expected append failure")
+	}
+	ok(t, db.Exec("ALTER TABLE unavailable_outbox RENAME TO outbox_events").Error)
+	if list(comment.Page{Hot: true}).Items[0].Likes != 1 {
+		t.Fatal("deletion not rolled back")
+	}
+	ok(t, db.Exec("INSERT INTO users(id,username,password_hash,created_at) SELECT i,'u'||i,'-',now() FROM generate_series(10,2010)i").Error)
+	ok(t, db.Exec("INSERT INTO comment_likes SELECT ?,i,now() FROM generate_series(10,2010)i", root).Error)
 	ok(t, svc.Remove(ctx, 1, 11, root))
 	ok(t, svc.Remove(ctx, 1, 11, root))
 	if _, e = svc.Create(ctx, 2, 11, root, uuid.New(), "late"); !errors.Is(e, apperr.NotFound) {
@@ -132,6 +160,16 @@ func TestDiscussion(t *testing.T) {
 	v := list(comment.Page{Viewer: 4})
 	if v.Total != 3 || v.Items[1].AuthorID != 0 || v.Items[1].Body != "" || v.Items[1].Liked || v.Items[1].Likes != 0 {
 		t.Fatal(v)
+	}
+	count(2002)
+	pending, err := outboxpg.New(db).Pending(ctx, 5)
+	ok(t, err)
+	if len(pending) != 1 || pending[0].AggregateID != root {
+		t.Fatal(pending)
+	}
+	for range 2 {
+		ok(t, cleaner.Handle(ctx, encode(pending[0])))
+		count(0)
 	}
 	ok(t, svc.Remove(ctx, 3, 11, reply))
 	thread = list(comment.Page{Root: root})
