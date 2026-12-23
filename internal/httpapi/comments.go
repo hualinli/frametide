@@ -19,11 +19,11 @@ import (
 
 type discussion struct {
 	service comment.Service
-	reader  comment.Reader
+	view    comment.Discussion
 }
 
-func RegisterComments(h *server.Hertz, service comment.Service, reader comment.Reader, auth app.HandlerFunc) {
-	d := discussion{service, reader}
+func RegisterComments(h *server.Hertz, service comment.Service, view comment.Discussion, auth app.HandlerFunc) {
+	d := discussion{service, view}
 	g := h.Group("/api/v1/videos/:id/comments", middleware.Timeout(5*time.Second), func(ctx context.Context, c *app.RequestContext) {
 		c.Header("Cache-Control", "private, no-store")
 		c.Next(ctx)
@@ -113,7 +113,7 @@ func (d discussion) list(ctx context.Context, c *app.RequestContext) {
 		q.Time, q.ID, q.Likes = time.UnixMicro(cur.Micros).UTC(), cur.ID, cur.Likes
 	}
 	q.Limit++
-	data, e := d.reader.List(ctx, q)
+	data, e := d.view.List(ctx, q)
 	if e != nil {
 		response.Fail(c, e)
 		return
@@ -168,11 +168,16 @@ func (d discussion) remove(ctx context.Context, c *app.RequestContext) {
 }
 func (d discussion) like(on bool) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		count, e := d.service.Like(ctx, middleware.UserID(c), mediaID(c), number(c.Param("comment")), on)
+		op, err := uuid.Parse(string(c.GetHeader("Idempotency-Key")))
+		if err != nil || op == uuid.Nil {
+			response.Fail(c, apperr.InvalidOperation)
+			return
+		}
+		result, e := d.view.Like(ctx, middleware.UserID(c), mediaID(c), number(c.Param("comment")), on, op)
 		if e != nil {
 			response.Fail(c, e)
 			return
 		}
-		response.Success(c, 200, map[string]any{"liked": on, "like_count": count})
+		response.Success(c, 200, result)
 	}
 }

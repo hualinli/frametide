@@ -56,12 +56,17 @@ func env(key, fallback string) string {
 }
 
 // Run assembles the HTTP process. Only local Compose uses the shared development secret.
-func Run() error { return run(context.Background(), false, false) }
+func Run() error { return run(context.Background(), false, "") }
 
-func RunMediaWorker(ctx context.Context) error { return run(ctx, true, false) }
+func RunMediaWorker(ctx context.Context) error { return run(ctx, true, "") }
 
-func RunInteractionWorker(ctx context.Context) error { return run(ctx, false, true) }
-func run(lifetime context.Context, worker, project bool) error {
+func RunInteractionWorker(ctx context.Context, target string) error {
+	if target != "comment" && target != "video" {
+		return errors.New("target must be video or comment")
+	}
+	return run(ctx, false, target)
+}
+func run(lifetime context.Context, worker bool, project string) error {
 	limits, err := loadLimits()
 	if err != nil {
 		return err
@@ -121,7 +126,11 @@ func run(lifetime context.Context, worker, project bool) error {
 	if _, err := pool.ExecContext(ctx, "SELECT cover_due_at FROM videos LIMIT 0"); err != nil {
 		return errors.New("media tables unavailable; run make migrate")
 	}
-	if project {
+	if project == "comment" {
+		slog.Info("starting comment like worker", "partitions", interaction.Partitions)
+		return (interaction.Worker{DB: interactionpg.NewComments(db), Queue: state.State{Client: rdb, Kind: interaction.CommentLikes}}).Run(lifetime)
+	}
+	if project == "video" {
 		cache, err := cacheClient()
 		if err != nil {
 			return err
@@ -199,16 +208,20 @@ func run(lifetime context.Context, worker, project bool) error {
 		return err
 	}
 	defer producer.Close()
-	if _, err := pool.ExecContext(lifetime, "SELECT c.id,cc.n FROM comments c,comment_counts cc LIMIT 0"); err != nil {
+	if _, err := pool.ExecContext(lifetime, "SELECT c.id,cc.n,p.target_type FROM comments c,comment_counts cc,like_progress p LIMIT 0"); err != nil {
 		return errors.New("comment tables unavailable; run make migrate")
 	}
 	api := httpapi.New(addr, users, sessions, metrics)
 	comments := commentpg.New(db)
-	httpapi.RegisterComments(api, comment.Service{DB: comments, IDs: ids}, comments, middleware.RequireSession(sessions, metrics))
+	commentLikes := interactionpg.NewComments(db)
+	commentState := state.State{Client: rdb, Kind: interaction.CommentLikes}
+	view := comment.Discussion{DB: comments, Likes: interaction.Engine{DB: commentLikes, Online: commentState}}
+	httpapi.RegisterComments(api, comment.Service{DB: comments, IDs: ids}, view, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterWatch(api, watch.Service{DB: watchpg.New(db), Sink: watch.Kafka{Client: producer}}, videos, middleware.RequireSession(sessions, metrics), metrics.Registry)
 	interactions := interactionpg.New(db)
 	observe, stopObserve := context.WithCancel(lifetime)
 	defer stopObserve()
+	commentState.Observe(observe, commentLikes, metrics.Registry)
 	state.State{Client: rdb}.Observe(observe, interactions, metrics.Registry)
 	following.Observe = metrics.WatchFeed(observe, pool)
 	interactive := interaction.Service{

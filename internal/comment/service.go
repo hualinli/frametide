@@ -27,8 +27,6 @@ type Tx interface {
 	Target(videoID, id int64, exclusive bool) (Comment, error)
 	Insert(Comment) error
 	Remove(Comment, time.Time) error
-	Liked(int64, int64) (bool, error)
-	SetLike(Comment, int64, bool, time.Time) error
 }
 type IDs interface{ Next() (int64, error) }
 type Service struct {
@@ -113,35 +111,4 @@ func (s Service) Remove(ctx context.Context, actor, video, id int64) error {
 		}
 		return tx.Remove(c, time.Now().UTC())
 	})
-}
-func (s Service) Like(ctx context.Context, actor, video, id int64, on bool) (int64, error) {
-	var count int64
-	err := s.DB.WithinTx(ctx, func(tx Tx) error {
-		if _, err := tx.PublicAuthor(video); err != nil {
-			return err
-		}
-		c, err := tx.Target(video, id, true)
-		if err != nil {
-			return err
-		}
-		if !c.DeletedAt.IsZero() || c.VideoID != video {
-			return apperr.NotFound
-		}
-		count = c.Likes
-		liked, err := tx.Liked(actor, id)
-		if err != nil || liked == on {
-			return err
-		}
-		if on {
-			count++
-		} else {
-			if count == 0 {
-				return apperr.CommentConflict
-			}
-			count--
-		}
-		c.Likes = count
-		return tx.SetLike(c, actor, on, time.Now().UTC())
-	})
-	return count, err
 }

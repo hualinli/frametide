@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -13,7 +14,9 @@ import (
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if err := bootstrap.RunInteractionWorker(ctx); err != nil {
+	target := flag.String("target", "video", "video or comment")
+	flag.Parse()
+	if err := bootstrap.RunInteractionWorker(ctx, *target); err != nil {
 		slog.Error("worker startup failed", "error", err)
 		os.Exit(1)
 	}

@@ -189,14 +189,19 @@ function Panel({ id, count, token, onExit, onCount, panel, close }: Props & { cl
       return
     }
     void run(async () => {
-      const state = await request<{ liked: boolean; like_count: number }>(
+      const state = await request<{ liked: boolean; changed: boolean }>(
         base + '/' + c.id + '/like',
         c.liked ? 'DELETE' : 'PUT',
         undefined,
         token,
         live.current!.signal,
+        crypto.randomUUID(),
       )
-      const change = (x: Entry) => (x.id === c.id ? { ...x, ...state } : x)
+      const change = (x: Entry) => {
+        if (x.id !== c.id) return x
+        const delta = Number(state.liked) - Number(!!x.liked)
+        return { ...x, liked: state.liked, like_count: Math.max(0, (x.like_count ?? 0) + delta) }
+      }
       const r = c.root_id
       if (r) setThreads((old) => ({ ...old, [r]: { ...old[r], items: old[r].items.map(change) } }))
       else setRoot((old) => old && { ...old, items: old.items.map(change) })

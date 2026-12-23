@@ -16,4 +16,6 @@ for app in media-worker interaction-worker relay feed-worker watch-worker; do
     "./bin/$app" &
     workers="$workers $!"
 done
+./bin/interaction-worker --target=comment &
+workers="$workers $!"
 ./bin/api

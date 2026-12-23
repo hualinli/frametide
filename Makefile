@@ -58,6 +58,10 @@ media-up: kafka
 worker: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/media-worker
 
+.PHONY: comment-like-worker
+comment-like-worker: init
+	@set -a; . ./.env; set +a; exec go run ./cmd/interaction-worker --target=comment
+
 interaction-worker: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/interaction-worker
 

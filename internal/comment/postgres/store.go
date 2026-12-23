@@ -111,23 +111,10 @@ func (t tx) Remove(c comment.Comment, now time.Time) error {
 	}
 	return counts.Comment(t.db, c.VideoID, c.RootID, c.AuthorID, false)
 }
-func (t tx) Liked(actor, id int64) (bool, error) {
-	var exists bool
-	e := t.db.Raw("SELECT EXISTS(SELECT 1 FROM comment_likes WHERE comment_id=? AND user_id=?)", id, actor).Scan(&exists).Error
-	return exists, e
-}
-func (t tx) SetLike(c comment.Comment, actor int64, on bool, at time.Time) error {
-	var r *gorm.DB
-	if on {
-		r = t.db.Exec("INSERT INTO comment_likes(comment_id,user_id,created_at) VALUES(?,?,?)", c.ID, actor, at)
-	} else {
-		r = t.db.Exec("DELETE FROM comment_likes WHERE comment_id=? AND user_id=?", c.ID, actor)
-	}
-	if r.Error != nil {
-		return r.Error
-	}
-	if r.RowsAffected != 1 {
-		return apperr.CommentConflict
-	}
-	return t.db.Exec("UPDATE comments SET likes=? WHERE id=?", c.Likes, c.ID).Error
+
+func (s *Store) Visible(ctx context.Context, video, id int64) (bool, error) {
+	var visible bool
+	err := s.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM comments c JOIN videos v ON v.id=c.video_id
+ WHERE c.id=? AND c.video_id=? AND c.deleted_at IS NULL AND v.status='published' AND v.visibility='public' AND v.moderation='normal')`, id, video).Scan(&visible).Error
+	return visible, failure(err)
 }

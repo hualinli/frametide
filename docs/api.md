@@ -184,7 +184,7 @@ user 和列表 items 中每个人包含 id、username、nickname、bio、avatar_
 | GET 根路径 | `sort=latest`（默认）或 `hot`，只返回主评论以及仍有有效回复的占位 |
 | GET `/:comment/replies` | 指定本作品的根评论，按时间正序返回整串回复；不传 sort |
 | POST 根路径 | `Idempotency-Key` 传非零 UUID，JSON 如 `{"body":"这段用什么拍的？"}`。回复时加 `"parent_id":"具体评论ID"`，可以回复楼内回复。返回 data.id |
-| PUT / DELETE `/:comment/like` | 无请求体，设置点赞或取消，返回 liked、like_count |
+| PUT / DELETE `/:comment/like` | 无请求体，需 Idempotency-Key（非零 UUID）。操作标识按用户和分区去重 10 分钟，新意图换标识。返回 liked、changed。本人状态即时覆盖，列表的 like_count 与热门排序异步更新 |
 | DELETE `/:comment` | 删除自己的评论，或由视频作者移除。重复删除幂等，其他用户不可删除 |
 
 两种列表均可用 limit（1–50，默认 20）与上一页的 next_cursor。返回 items、total（整个视频的有效评论数）、has_more、next_cursor。游标包含作品、根评论、排序方式和排序边界，不得跨列表使用。首轮不传游标。统计与每页数据来自同一数据库快照。多次请求间没有冻结排行榜。

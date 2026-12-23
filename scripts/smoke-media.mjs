@@ -184,12 +184,29 @@ try {
     root.id,
   )
   await request(comments + '?sort=hot&cursor=' + page.next_cursor, null, 400)
-  const liked = await request(thread + '/like', spare, 200, 'PUT')
-  assert.equal(liked.like_count, 1)
-  assert.equal((await request(thread + '/like', spare, 200, 'PUT')).like_count, 1)
+  const op = randomUUID()
+  const react = (method, key) => request(thread + '/like', spare, 200, method, undefined, key)
+  await request(thread + '/like', spare, 400, 'PUT')
+  assert.deepEqual(await react('PUT', op), { liked: true, changed: true })
+  assert.equal((await react('PUT', op)).changed, false)
+  const rootState = async () => (await request(comments + '?sort=hot', spare)).items.find(c => c.id === root.id)
+  const projected = async n => {
+    for (let i = 0; i < 80; i++) {
+      if ((await rootState()).like_count === n) return
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.fail('comment count did not converge')
+  }
+  assert.ok((await rootState()).liked)
+  await projected(1)
   assert.equal((await request(comments + '?sort=hot', spare)).items[0].id, root.id)
   assert.equal((await request(comments + '?sort=hot', null)).items[0].liked, false)
-  assert.equal((await request(thread + '/like', spare, 200, 'DELETE')).like_count, 0)
+  assert.equal((await react('DELETE', randomUUID())).liked, false)
+  assert.equal((await react('PUT', op)).liked, false)
+  assert.equal((await rootState()).liked, false)
+  await projected(0)
+  await react('PUT', randomUUID())
+  await projected(1)
   const replies = (await request(thread + '/replies', null)).items
   assert.ok(replies[0].is_creator)
   assert.equal(replies[1].parent_id, reply.id)

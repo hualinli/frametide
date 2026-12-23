@@ -16,7 +16,6 @@ type row struct {
 	Username, Nickname, AvatarID string
 	ParentAuthor                 int64
 	ParentName                   string
-	Liked                        bool
 	Replies                      int64
 }
 
@@ -63,12 +62,11 @@ func (s *Store) List(ctx context.Context, p comment.Page) (comment.Listing, erro
 		}
 		var rows []row
 		err = db.Table("(?) AS c", q.Order(order).Limit(p.Limit)).
-			Select(`c.*,u.username,p.nickname,p.avatar_id,cl.user_id IS NOT NULL AS liked,
+			Select(`c.*,u.username,p.nickname,p.avatar_id,
  par.author_id AS parent_author,COALESCE(NULLIF(pp.nickname,''),pu.username) AS parent_name,
  COALESCE((SELECT sum(n) FROM reply_counts rc WHERE rc.target=c.id),0) AS replies`).
 			Joins("JOIN users u ON u.id=c.author_id").
 			Joins("LEFT JOIN profiles p ON p.user_id=c.author_id").
-			Joins("LEFT JOIN comment_likes cl ON cl.comment_id=c.id AND cl.user_id=?", p.Viewer).
 			Joins("LEFT JOIN comments par ON par.id=c.parent_id AND par.deleted_at IS NULL").
 			Joins("LEFT JOIN users pu ON pu.id=par.author_id").
 			Joins("LEFT JOIN profiles pp ON pp.user_id=par.author_id").
@@ -81,7 +79,7 @@ func (s *Store) List(ctx context.Context, p comment.Page) (comment.Listing, erro
 			if r.DeletedAt.IsZero() {
 				item.Username, item.Nickname, item.AvatarID = r.Username, r.Nickname, r.AvatarID
 				item.ParentAuthor, item.ParentName = r.ParentAuthor, r.ParentName
-				item.Liked, item.CanDelete, item.IsCreator = r.Liked, r.CanRemove(p.Viewer, owner), r.AuthorID == owner
+				item.CanDelete, item.IsCreator = r.CanRemove(p.Viewer, owner), r.AuthorID == owner
 			} else {
 				item.AuthorID = 0
 				item.Body = ""

@@ -11,6 +11,9 @@ import (
 	"frametide/internal/apperr"
 	"frametide/internal/comment"
 	"frametide/internal/comment/postgres"
+	"frametide/internal/interaction"
+	ipg "frametide/internal/interaction/postgres"
+	"frametide/internal/interaction/state"
 	"frametide/internal/platform/snowflake"
 )
 
@@ -57,21 +60,42 @@ func TestDiscussion(t *testing.T) {
 	second, e := svc.Create(ctx, 4, 11, 0, uuid.New(), "other")
 	ok(t, e)
 	ok(t, db.Exec("UPDATE comments SET created_at=?", time.Now().UTC()).Error)
+	queue := state.State{Client: likeRedis(t), Kind: interaction.CommentLikes}
+	projection := ipg.NewComments(db)
+	view := comment.Discussion{DB: store, Likes: interaction.Engine{DB: projection, Online: queue}}
+	_, e = projection.Claim(ctx)
+	ok(t, e)
+	p, e := projection.Position(ctx, interaction.Partition(root))
+	ok(t, e)
+	ok(t, queue.Init(ctx, p))
 	for range 10 {
-		go func() { count, e := svc.Like(ctx, 4, 11, root, true); done <- result{count, e} }()
+		go func() { _, e := view.Like(ctx, 4, 11, root, true, uuid.New()); done <- result{err: e} }()
 	}
 	for range 10 {
-		r := <-done
-		ok(t, r.err)
-		if r.id != 1 {
-			t.Fatal("double like")
-		}
+		ok(t, (<-done).err)
+	}
+	events, e := queue.Read(ctx, p)
+	ok(t, e)
+	if len(events) != 1 {
+		t.Fatal("double like", events)
+	}
+	before, e := view.List(ctx, comment.Page{Video: 11, Viewer: 4, Limit: 10})
+	ok(t, e)
+	if !before.Items[1].Liked || before.Items[1].Likes != 0 {
+		t.Fatal("missing pending", before)
+	}
+	_, e = projection.Apply(ctx, p, events)
+	ok(t, e)
+	p.Committed = events[0].ID
+	ok(t, queue.Cleanup(ctx, p))
+	if _, e = view.Like(ctx, 4, 12, root, true, uuid.New()); !errors.Is(e, apperr.NotFound) {
+		t.Fatal(e)
 	}
 	list := func(p comment.Page) comment.Listing {
 		t.Helper()
 		p.Video = 11
 		p.Limit = 10
-		v, e := store.List(ctx, p)
+		v, e := view.List(ctx, p)
 		ok(t, e)
 		return v
 	}
@@ -102,11 +126,11 @@ func TestDiscussion(t *testing.T) {
 	if _, e = svc.Create(ctx, 2, 11, root, uuid.New(), "late"); !errors.Is(e, apperr.NotFound) {
 		t.Fatal(e)
 	}
-	if _, e = svc.Like(ctx, 3, 11, root, true); !errors.Is(e, apperr.NotFound) {
+	if _, e = view.Like(ctx, 3, 11, root, true, uuid.New()); !errors.Is(e, apperr.NotFound) {
 		t.Fatal(e)
 	}
-	v := list(comment.Page{})
-	if v.Total != 3 || v.Items[1].AuthorID != 0 || v.Items[1].Body != "" || v.Items[1].Likes != 0 {
+	v := list(comment.Page{Viewer: 4})
+	if v.Total != 3 || v.Items[1].AuthorID != 0 || v.Items[1].Body != "" || v.Items[1].Liked || v.Items[1].Likes != 0 {
 		t.Fatal(v)
 	}
 	ok(t, svc.Remove(ctx, 3, 11, reply))
