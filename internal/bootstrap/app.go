@@ -211,6 +211,9 @@ func run(lifetime context.Context, worker bool, project string) error {
 	if _, err := pool.ExecContext(lifetime, "SELECT c.id,cc.n,p.target_type FROM comments c,comment_counts cc,like_progress p LIMIT 0"); err != nil {
 		return errors.New("comment tables unavailable; run make migrate")
 	}
+	if err := state.CheckOperationSupport(lifetime, rdb); err != nil {
+		return err
+	}
 	api := httpapi.New(addr, users, sessions, metrics)
 	comments := commentpg.New(db)
 	commentLikes := interactionpg.NewComments(db)

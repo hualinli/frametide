@@ -10,6 +10,7 @@ import (
 
 	"frametide/internal/apperr"
 	"frametide/internal/interaction"
+	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/redis/go-redis/v9"
 )
@@ -114,20 +115,28 @@ func (s State) Revision(ctx context.Context, actor int64, ids []int64) (string, 
 // Compare the per-user revision after a possible SQL read. Stream IDs never
 // pass through floating point. All state-changing keys share one Redis slot.
 var mutate = redis.NewScript(`
-local expected={'stream','string','hash','zset','string','string'}
+local expected={'stream','string','hash','zset','string','hash','string'}
 for i,k in ipairs(KEYS) do
  local kind=redis.call('TYPE',k).ok
  if kind~='none' and kind~=expected[i] then return -3 end
 end
 if (redis.call('GET',KEYS[5]) or '0-0')~=ARGV[1] then return -1 end
-local fingerprint=ARGV[3]..':'..ARGV[4]
-local old=redis.call('GET',KEYS[6])
+local old=redis.call('HGET',KEYS[6],ARGV[8])
 if old then
- if old~=fingerprint then return -2 end
+ if old~=ARGV[9] then return -2 end
  return 0
 end
+-- Read pre-M10 records until their original deadline, without extending it.
+local legacy=redis.call('GET',KEYS[7])
+if legacy then
+ if legacy~=ARGV[3]..':'..ARGV[4] then return -2 end
+ return 0
+end
+local function remember()
+ redis.call('HSETEX',KEYS[6],'EX',600,'FIELDS',1,ARGV[8],ARGV[9])
+end
 if ARGV[4]==ARGV[5] then
- redis.call('SET',KEYS[6],fingerprint,'EX',600)
+ remember()
  return 0
 end
 local prev=redis.call('GET',KEYS[2])
@@ -142,7 +151,7 @@ if ARGV[4]=='1' then
  redis.call('EXPIRE',KEYS[4],604800)
 else redis.call('ZREM',KEYS[4],ARGV[3]) end
 redis.call('SET',KEYS[5],id,'EX',86400)
-redis.call('SET',KEYS[6],fingerprint,'EX',600)
+remember()
 return 1`)
 
 func flag(on bool) string {
@@ -151,11 +160,13 @@ func flag(on bool) string {
 	}
 	return "0"
 }
-func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen, op string) (bool, error) {
+func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen string, op uuid.UUID) (bool, error) {
 	part := s.Kind.Route(actor, id)
 	k := s.keys(actor, part)
-	k = append(k, k[4]+":"+op)
-	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String()).Int()
+	bucket, field, intent := s.operation(part, actor, id, on, op)
+	legacy := s.prefix(part) + strconv.FormatInt(actor, 10) + ":revision:" + op.String()
+	k = append(k, bucket, legacy)
+	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String(), field, intent).Int()
 	if s.writes != nil {
 		result := "rejected"
 		if e != nil {

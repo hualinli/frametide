@@ -88,7 +88,7 @@ type History interface {
 type WriteState interface {
 	Revision(context.Context, int64, []int64) (string, error)
 	States(context.Context, int64, []int64) (map[int64]bool, string, error)
-	Mutate(context.Context, int64, int64, bool, bool, string, string) (bool, error)
+	Mutate(context.Context, int64, int64, bool, bool, string, uuid.UUID) (bool, error)
 }
 type Online interface {
 	WriteState
@@ -183,7 +183,7 @@ func (s Engine) Set(ctx context.Context, actor, id int64, on bool, op uuid.UUID)
 		if err != nil {
 			return Result{}, err
 		}
-		changed, err := s.Online.Mutate(ctx, actor, id, on, current[id], gen, op.String())
+		changed, err := s.Online.Mutate(ctx, actor, id, on, current[id], gen, op)
 		if errors.Is(err, ErrRetry) {
 			continue
 		}

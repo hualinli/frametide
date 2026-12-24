@@ -1,7 +1,9 @@
 package integration
 
 import (
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"frametide/internal/counter"
 	"frametide/internal/counter/cache"
 	"frametide/internal/interaction"
@@ -63,9 +65,37 @@ func TestLikeProjection(t *testing.T) {
 		ok(t, e)
 		return r.Changed
 	}
+	ok(t, state.CheckOperationSupport(ctx, client))
+	legacy := uuid.New()
+	ok(t, client.Set(ctx, "ft:like:{2}:e1:2:revision:"+legacy.String(), "11:1", time.Minute).Err())
+	if set(11, true, legacy) {
+		t.Fatal("replayed pre-M10 operation")
+	}
+	key := uuid.New()
+	if set(11, false, key) {
+		t.Fatal("unexpected change")
+	}
+	conflicting := key
+	conflicting[15] ^= 1
+	if set(12, false, conflicting) {
+		t.Fatal("same bucket collision")
+	}
+	bucket := fmt.Sprintf("ft:like:{2}:e1:ops:%d", binary.BigEndian.Uint64(key[:8])%2048)
+	if n, e := client.HLen(ctx, bucket).Result(); e != nil || n != 2 {
+		t.Fatal("operation bucket", n, e)
+	}
+	field := append(binary.BigEndian.AppendUint64(nil, 2), key[:]...)
+	ttls, e := client.Do(ctx, "HPTTL", bucket, "FIELDS", 1, field).Int64Slice()
+	ok(t, e)
+	if len(ttls) != 1 || ttls[0] <= 0 || ttls[0] > 600000 {
+		t.Fatal(ttls)
+	}
 	original := uuid.New()
 	if !set(11, true, original) || set(11, true, uuid.New()) {
 		t.Fatal("idempotency")
+	}
+	if set(11, false, key) {
+		t.Fatal("no-op replay changed state")
 	}
 	before, e := online.Read(ctx, p)
 	ok(t, e)
