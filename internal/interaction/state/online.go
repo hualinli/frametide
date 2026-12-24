@@ -147,12 +147,20 @@ redis.call('SET',KEYS[2],id)
 redis.call('HSET',KEYS[3],ARGV[3],ARGV[4]..':'..id..':'..ARGV[6])
 if ARGV[4]=='1' then
  redis.call('ZADD',KEYS[4],ARGV[6],ARGV[3])
- redis.call('ZREMRANGEBYRANK',KEYS[4],0,-1001)
+ redis.call('ZREMRANGEBYRANK',KEYS[4],0,-tonumber(ARGV[10])-1)
  redis.call('EXPIRE',KEYS[4],604800)
 else redis.call('ZREM',KEYS[4],ARGV[3]) end
 redis.call('SET',KEYS[5],id,'EX',86400)
 remember()
 return 1`)
+
+// Comments spread one user's recent likes across up to 16 partitions.
+func (s State) recentLimit() int {
+	if s.Kind == interaction.CommentLikes {
+		return 8
+	}
+	return 32
+}
 
 func flag(on bool) string {
 	if on {
@@ -166,7 +174,7 @@ func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen 
 	bucket, field, intent := s.operation(part, actor, id, on, op)
 	legacy := s.prefix(part) + strconv.FormatInt(actor, 10) + ":revision:" + op.String()
 	k = append(k, bucket, legacy)
-	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String(), field, intent).Int()
+	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String(), field, intent, s.recentLimit()).Int()
 	if s.writes != nil {
 		result := "rejected"
 		if e != nil {

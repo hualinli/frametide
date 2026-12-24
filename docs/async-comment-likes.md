@@ -34,7 +34,7 @@
 
 当前实现复用 [Engine](../internal/interaction/likes.go)、[Lua 与状态读取](../internal/interaction/state/online.go)、[消费循环](../internal/interaction/worker.go)和[进度保护](../internal/interaction/postgres/cursors.go)。[评论落库](../internal/interaction/postgres/comments.go)根据实际插入和删除的关系聚合净增量。只有删除和批量刷库会竞争目标评论的写锁。评论点赞不会增加作者的视频获赞数。
 
-评论列表仅对登录用户的有效条目按分区发送一轮 Pipeline，未知状态批量回源，再检查各分区的用户代次。并发变化时重读。Redis State 不可用时返回忙，避免把过期关系返回给用户。每用户在每个评论分区内最多保留 1000 条近期记录，点赞后 7 天过期，最多允许 2048 个在途目标。操作标识在用户和分区内去重 10 分钟。每分区 Stream 到 100000 条时拒绝新变更。共享实例仍可能受总内存耗尽影响，Redis 未持久化的变更存在丢失窗口。
+评论列表仅对登录用户的有效条目按分区发送一轮 Pipeline，未知状态批量回源，再检查各分区的用户代次。并发变化时重读。Redis State 不可用时返回忙，避免把过期关系返回给用户。每用户在每个评论分区内最多保留 8 条近期记录，点赞后 7 天过期，最多允许 2048 个在途目标。操作标识在用户和分区内去重 10 分钟。每分区 Stream 到 100000 条时拒绝新变更。共享实例仍可能受总内存耗尽影响，Redis 未持久化的变更存在丢失窗口。
 
 视频指标保留 `frametide_like_` 前缀，评论使用 `frametide_comment_like_`。stream_entries 包括已提交锚点。oldest_seconds 是游标之后首条消息的年龄，结合 sample_timestamp_seconds 判断样本是否过期。mutations_total 按分区和结果记录 Lua 尝试，包含代次重试，不能当作请求总量。下式观察五分钟内评论分区拒绝速率。
 

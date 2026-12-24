@@ -287,3 +287,69 @@ func TestCommentProjection(t *testing.T) {
 	apply()
 	verify(0)
 }
+
+// A trimmed recent entry is unknown after cleanup and must resolve through SQL.
+func TestRecentBound(t *testing.T) {
+	db := interactionDB(t)
+	ctx := t.Context()
+	client := likeRedis(t)
+	ddl, err := os.ReadFile("../db/migrations/000009_comments.up.sql")
+	ok(t, err)
+	ok(t, db.Exec(string(ddl)).Error)
+	ok(t, db.Exec(`INSERT INTO videos(id,author_id,title,description,status,visibility,moderation,version,created_at,updated_at,published_at,first_public_at)
+ SELECT i,1,'test','','published','public','normal',1,now(),now(),now(),now() FROM generate_series(100,140)i`).Error)
+	ok(t, db.Exec("INSERT INTO comments(id,video_id,author_id,request_id,body,likes,created_at) SELECT i,11,1,gen_random_uuid(),'text',0,now() FROM generate_series(2,162,16)i").Error)
+	type backend interface {
+		interaction.Projection
+		interaction.Relations
+	}
+	for _, tc := range []struct {
+		kind        interaction.Kind
+		db          backend
+		limit       int
+		first, step int64
+		key         string
+	}{
+		{interaction.VideoLikes, postgres.New(db), 32, 100, 1, "ft:like:{2}:e1:2:recent"},
+		{interaction.CommentLikes, postgres.NewComments(db), 8, 2, 16, "ft:comment-like:{2}:e1:2:recent"},
+	} {
+		queue := state.State{Client: client, Kind: tc.kind}
+		engine := interaction.Engine{DB: tc.db, Online: queue}
+		_, err := tc.db.Claim(ctx)
+		ok(t, err)
+		p, err := tc.db.Position(ctx, 2)
+		ok(t, err)
+		ok(t, queue.Init(ctx, p))
+		var ids []int64
+		for i := 0; i <= tc.limit; i++ {
+			id := tc.first + int64(i)*tc.step
+			ids = append(ids, id)
+			_, err := engine.Set(ctx, 2, id, true, uuid.New())
+			ok(t, err)
+		}
+		if n, err := client.ZCard(ctx, tc.key).Result(); err != nil || n != int64(tc.limit) {
+			t.Fatal(tc.kind, n, err)
+		}
+		events, err := queue.Read(ctx, p)
+		ok(t, err)
+		if len(events) != len(ids) {
+			t.Fatal("lost pending event")
+		}
+		_, err = tc.db.Apply(ctx, p, events)
+		ok(t, err)
+		p.Committed = events[len(events)-1].ID
+		ok(t, queue.Cleanup(ctx, p))
+		cached, _, err := queue.States(ctx, 2, ids)
+		ok(t, err)
+		if len(cached) != tc.limit || cached[tc.first] {
+			t.Fatal("trim order", cached)
+		}
+		all, err := engine.States(ctx, 2, ids)
+		ok(t, err)
+		for _, id := range ids {
+			if !all[id] {
+				t.Fatal("missing SQL fallback", id)
+			}
+		}
+	}
+}
