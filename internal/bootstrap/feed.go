@@ -36,7 +36,7 @@ func RunFeedWorker(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	db, pool, err := openDB(databaseURL(), monitor.New())
+	db, pool, err := openDB(databaseURL(), monitor.New(), "FEED", 4)
 	if err != nil {
 		return err
 	}

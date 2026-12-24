@@ -46,6 +46,9 @@ func RequireSession(sessions SessionResolver, m *monitor.Metrics) app.HandlerFun
 		default:
 			m.SessionDuration.WithLabelValues("ok").Observe(elapsed)
 			c.Set(identityKey, id)
+			if !allowActor(ctx, c, id) {
+				return
+			}
 			c.Next(ctx)
 		}
 	}

@@ -28,6 +28,7 @@ var (
 	Unavailable      = &Error{10004, "服务暂时不可用，请稍后重试。"}
 	NotFound         = &Error{10005, "请求的资源不存在。"}
 	MethodNotAllowed = &Error{10006, "请求方法不支持。"}
+	Overloaded       = &Error{10008, "服务繁忙，请稍后重试。"}
 	Timeout          = &Error{10007, "请求超时，请稍后重试。"}
 
 	InvalidUsername    = &Error{11001, "用户名需为 1–32 个字母、数字或下划线，支持中文。"}

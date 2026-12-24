@@ -14,7 +14,7 @@ import (
 )
 
 func TestRequestsRejectedBeforeAccessingStorage(t *testing.T) {
-	h := New("127.0.0.1:0", &user.Service{}, auth.NewSessions(nil, time.Minute, time.Hour), monitor.New())
+	h := New("127.0.0.1:0", &user.Service{}, auth.NewSessions(nil, time.Minute, time.Hour), monitor.New(), nil)
 	for _, tc := range []struct {
 		method, path, body, mediaType string
 		status                        int

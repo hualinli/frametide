@@ -30,10 +30,12 @@ import (
 	"frametide/internal/interaction"
 	interactionpg "frametide/internal/interaction/postgres"
 	"frametide/internal/interaction/state"
+	"frametide/internal/platform/admission"
 	"frametide/internal/platform/mediajobs"
 	"frametide/internal/platform/monitor"
 	"frametide/internal/platform/objectstore"
 	"frametide/internal/platform/probe"
+	"frametide/internal/platform/ratelimit"
 	"frametide/internal/platform/snowflake"
 	"frametide/internal/social"
 	"frametide/internal/social/followcache"
@@ -106,7 +108,13 @@ func run(lifetime context.Context, worker bool, project string) error {
 	rdb := redis.NewClient(opts)
 	rdb.AddHook(metrics)
 	defer rdb.Close()
-	db, pool, err := openDB(pgDSN, metrics)
+	role, budget := "API", 24
+	if worker {
+		role, budget = "MEDIA", 4
+	} else if project != "" {
+		role, budget = "LIKE", 12
+	}
+	db, pool, err := openDB(pgDSN, metrics, role, budget)
 	if err != nil {
 		return err
 	}
@@ -214,13 +222,34 @@ func run(lifetime context.Context, worker bool, project string) error {
 	if err := state.CheckOperationSupport(lifetime, rdb); err != nil {
 		return err
 	}
-	api := httpapi.New(addr, users, sessions, metrics)
+	observe, stopObserve := context.WithCancel(lifetime)
+	defer stopObserve()
+	total, err := setting("FT_HTTP_MAX", 128, 10000)
+	if err != nil {
+		return err
+	}
+	heavy, err := setting("FT_HTTP_HEAVY", min(16, total), total)
+	if err != nil {
+		return err
+	}
+	sse, err := setting("FT_SSE_MAX", 128, 10000)
+	if err != nil {
+		return err
+	}
+	slow, err := setting("FT_STATE_SLOW_RATE", 100, 100000)
+	if err != nil {
+		return err
+	}
+	memory, err := admission.Watch(observe, rdb, metrics.Registry, slow)
+	if err != nil {
+		return err
+	}
+	guard := middleware.NewGuard(ratelimit.New(observe, rdb), memory, metrics.Registry, total, heavy, sse)
+	api := httpapi.New(addr, users, sessions, metrics, guard)
 	comments := commentpg.New(db)
 	commentLikes := interactionpg.NewComments(db)
 	commentState := state.State{Client: rdb, Kind: interaction.CommentLikes}
 	interactions := interactionpg.New(db)
-	observe, stopObserve := context.WithCancel(lifetime)
-	defer stopObserve()
 	commentState.Observe(observe, commentLikes, metrics.Registry)
 	videoState := state.State{Client: rdb}
 	videoState.Observe(observe, interactions, metrics.Registry)
@@ -252,7 +281,7 @@ func databaseURL() string {
 	}
 	return ""
 }
-func openDB(pgDSN string, metrics *monitor.Metrics) (*gorm.DB, *sql.DB, error) {
+func openDB(pgDSN string, metrics *monitor.Metrics, role string, budget int) (*gorm.DB, *sql.DB, error) {
 	if pgDSN == "" {
 		return nil, nil, errors.New("missing FT_POSTGRES_DSN")
 	}
@@ -270,8 +299,13 @@ func openDB(pgDSN string, metrics *monitor.Metrics) (*gorm.DB, *sql.DB, error) {
 		pool.Close()
 		return nil, nil, errors.New("cannot initialize GORM")
 	}
-	pool.SetMaxOpenConns(16)
-	pool.SetMaxIdleConns(4)
+	limit, err := setting("FT_DB_"+role+"_MAX", budget, 512)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	pool.SetMaxOpenConns(limit)
+	pool.SetMaxIdleConns(min(limit, 4))
 	pool.SetConnMaxLifetime(30 * time.Minute)
 	return db, pool, nil
 }

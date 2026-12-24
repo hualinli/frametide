@@ -25,9 +25,10 @@ import (
 type handlers struct {
 	users    *user.Service
 	sessions *auth.Sessions
+	guard    *middleware.Guard
 }
 
-func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *monitor.Metrics) *server.Hertz {
+func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *monitor.Metrics, guard *middleware.Guard) *server.Hertz {
 	bind := binding.NewBindConfig()
 	bind.EnableDecoderDisallowUnknownFields = true
 	h := server.New(
@@ -43,9 +44,12 @@ func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *mon
 		middleware.ObserveHTTP(metrics),
 		middleware.Recovery(logger),
 	)
+	if guard != nil {
+		h.Use(guard.Enter)
+	}
 	h.NoRoute(func(_ context.Context, c *app.RequestContext) { response.Fail(c, apperr.NotFound) })
 	h.NoMethod(func(_ context.Context, c *app.RequestContext) { response.Fail(c, apperr.MethodNotAllowed) })
-	a := handlers{users, sessions}
+	a := handlers{users, sessions, guard}
 	v1 := h.Group("/api/v1", middleware.Timeout(5*time.Second), func(ctx context.Context, c *app.RequestContext) {
 		c.Header("Cache-Control", "no-store")
 		c.Next(ctx)
@@ -119,6 +123,9 @@ func (a handlers) register(ctx context.Context, c *app.RequestContext) {
 func (a handlers) login(ctx context.Context, c *app.RequestContext) {
 	var in credentials
 	if !bindJSON(c, &in) {
+		return
+	}
+	if a.guard != nil && !a.guard.Account(ctx, c, in.Username) {
 		return
 	}
 	u, err := a.users.Authenticate(ctx, in.Username, in.Password)

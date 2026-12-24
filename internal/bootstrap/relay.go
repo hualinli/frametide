@@ -37,7 +37,7 @@ func RunRelay(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	db, pool, err := openDB(databaseURL(), monitor.New())
+	db, pool, err := openDB(databaseURL(), monitor.New(), "RELAY", 2)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func RunRelay(ctx context.Context) error {
 const cleanupTopic = "frametide.comment.deleted"
 
 func RunCommentCleaner(ctx context.Context) error {
-	db, pool, err := openDB(databaseURL(), monitor.New())
+	db, pool, err := openDB(databaseURL(), monitor.New(), "CLEANER", 2)
 	if err != nil {
 		return err
 	}

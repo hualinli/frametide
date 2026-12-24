@@ -13,7 +13,7 @@ import (
 )
 
 func RunWatchWorker(ctx context.Context) error {
-	db, pool, err := openDB(databaseURL(), monitor.New())
+	db, pool, err := openDB(databaseURL(), monitor.New(), "WATCH", 4)
 	if err != nil {
 		return err
 	}

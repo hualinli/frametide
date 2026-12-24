@@ -45,6 +45,7 @@ var statuses = map[*apperr.Error]int{
 	apperr.ExpectedJSON:       http.StatusUnsupportedMediaType,
 	apperr.Busy:               http.StatusTooManyRequests,
 	apperr.Unavailable:        http.StatusServiceUnavailable,
+	apperr.Overloaded:         503,
 	apperr.Timeout:            http.StatusGatewayTimeout,
 	apperr.NotFound:           http.StatusNotFound,
 	apperr.MethodNotAllowed:   http.StatusMethodNotAllowed,
@@ -71,8 +72,10 @@ func Fail(c *app.RequestContext, err error) {
 	switch public {
 	case apperr.InvalidSession:
 		c.Header("WWW-Authenticate", "Bearer")
-	case apperr.Busy:
-		c.Header("Retry-After", "1")
+	case apperr.Busy, apperr.Overloaded, apperr.Unavailable, apperr.LikeBusy:
+		if len(c.Response.Header.Peek("Retry-After")) == 0 {
+			c.Header("Retry-After", "1")
+		}
 	}
 	c.Set(codeKey, public.Code)
 	c.AbortWithStatusJSON(statuses[public], Envelope{Code: public.Code, Message: public.Message, Data: nil})
