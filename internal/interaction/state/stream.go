@@ -21,6 +21,16 @@ if #last>0 and last[1][1]==tail then return 1 end
 return 0`)
 
 func (s State) Init(ctx context.Context, p interaction.Progress) error {
+	n, e := install.Run(ctx, s.Client, []string{s.prefix(p.PartitionID) + "policy"}, fence(p.Fence)).Int()
+	if e != nil {
+		return e
+	}
+	if n == 0 {
+		return interaction.ErrFenced
+	}
+	return s.checkTail(ctx, p)
+}
+func (s State) checkTail(ctx context.Context, p interaction.Progress) error {
 	k := s.prefix(p.PartitionID)
 	ok, e := initTail.Run(ctx, s.Client, []string{k + "stream", k + "tail"}, p.Committed).Int()
 	if e != nil {
@@ -55,7 +65,7 @@ func (s State) Read(ctx context.Context, p interaction.Progress) ([]interaction.
 		msgs = msgs[1:]
 	}
 	if len(msgs) == 0 {
-		return nil, s.Init(ctx, p)
+		return nil, s.checkTail(ctx, p)
 	}
 	out := make([]interaction.Event, min(len(msgs), interaction.Batch))
 	for i := range out {

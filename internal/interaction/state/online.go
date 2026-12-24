@@ -140,7 +140,7 @@ func (s State) Current(ctx context.Context, actor int64, ids []int64, obs intera
 // pass through floating point. All state-changing keys share one Redis slot.
 var mutate = redis.NewScript(redisClock + `
 if now>=tonumber(ARGV[11]) then return -1 end
-local expected={'stream','string','hash','zset','string','hash','string'}
+local expected={'stream','string','hash','zset','string','hash','string','hash','hash'}
 for i,k in ipairs(KEYS) do
  local kind=redis.call('TYPE',k).ok
  if kind~='none' and kind~=expected[i] then return -3 end
@@ -167,6 +167,7 @@ end
 local prev=redis.call('GET',KEYS[2])
 if not prev or redis.call('XLEN',KEYS[1])>=100000 or
  (redis.call('HLEN',KEYS[3])>=2048 and redis.call('HEXISTS',KEYS[3],ARGV[3])==0) then return -3 end
+` + admit + `
 local id=redis.call('XADD',KEYS[1],'*','prev',prev,'actor',ARGV[2],ARGV[7],ARGV[3],'on',ARGV[4],'at',ARGV[6])
 redis.call('SET',KEYS[2],id)
 redis.call('HSET',KEYS[3],ARGV[3],ARGV[4]..':'..id..':'..ARGV[6])
@@ -198,7 +199,7 @@ func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen 
 	k := s.keys(actor, part)
 	bucket, field, intent := s.operation(part, actor, id, on, op)
 	legacy := s.prefix(part) + strconv.FormatInt(actor, 10) + ":revision:" + op.String()
-	k = append(k, bucket, legacy)
+	k = append(k, bucket, legacy, s.prefix(part)+"policy", s.prefix(part)+"gcra")
 	n, e := mutate.Run(ctx, s.Client, k, gen.Version, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String(), field, intent, s.recentLimit(), gen.DeadlineMS).Int()
 	if s.writes != nil {
 		result := "rejected"
@@ -206,6 +207,8 @@ func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen 
 			result = "error"
 		} else {
 			switch n {
+			case -4:
+				result = "pressure"
 			case -1:
 				result = "retry"
 			case -2:

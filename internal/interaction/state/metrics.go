@@ -26,7 +26,9 @@ func (s *State) Observe(ctx context.Context, db Positions, reg prometheus.Regist
 	lag := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: prefix + "oldest_seconds", Help: "Age of first entry after the sampled committed cursor."}, []string{"partition"})
 	sampled := prometheus.NewGauge(prometheus.GaugeOpts{Name: prefix + "sample_timestamp_seconds", Help: "Last successful progress sample."})
 	s.writes = prometheus.NewCounterVec(prometheus.CounterOpts{Name: prefix + "mutations_total", Help: "Lua mutation attempts including revision retries."}, []string{"partition", "result"})
-	reg.MustRegister(length, lag, sampled, s.writes)
+	budget := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: prefix + "partition_rate", Help: "Admission per second, -1 unrestricted, 0 stopped."}, []string{"partition"})
+	heartbeat := prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: prefix + "feedback_timestamp_seconds", Help: "Redis time of last accepted feedback."}, []string{"partition"})
+	reg.MustRegister(length, lag, sampled, s.writes, budget, heartbeat)
 	go func() {
 		tick := time.NewTicker(5 * time.Second)
 		defer tick.Stop()
@@ -37,23 +39,25 @@ func (s *State) Observe(ctx context.Context, db Positions, reg prometheus.Regist
 			case <-tick.C:
 			}
 			work, stop := context.WithTimeout(ctx, 2*time.Second)
-			if s.sample(work, db, length, lag) {
+			if s.sample(work, db, length, lag, budget, heartbeat) {
 				sampled.SetToCurrentTime()
 			}
 			stop()
 		}
 	}()
 }
-func (s State) sample(ctx context.Context, db Positions, length, lag *prometheus.GaugeVec) bool {
+func (s State) sample(ctx context.Context, db Positions, length, lag, budget, heartbeat *prometheus.GaugeVec) bool {
 	parts, err := db.Positions(ctx)
 	if err != nil || len(parts) != interaction.Partitions {
 		return false
 	}
+	policies := make([]*redis.SliceCmd, len(parts))
 	size := make([]*redis.IntCmd, len(parts))
 	head := make([]*redis.XMessageSliceCmd, len(parts))
 	_, err = s.Client.Pipelined(ctx, func(pipe redis.Pipeliner) error {
 		for i, p := range parts {
 			key := s.prefix(p.PartitionID) + "stream"
+			policies[i] = pipe.HMGet(ctx, s.prefix(p.PartitionID)+"policy", "rate", "at")
 			size[i] = pipe.XLen(ctx, key)
 			head[i] = pipe.XRangeN(ctx, key, "("+p.Committed, "+", 1)
 		}
@@ -64,6 +68,16 @@ func (s State) sample(ctx context.Context, db Positions, length, lag *prometheus
 	}
 	for i, p := range parts {
 		label := strconv.Itoa(p.PartitionID)
+		values := policies[i].Val()
+		rate, stamp := 0., 0.
+		if val, ok := values[0].(string); ok {
+			rate, _ = strconv.ParseFloat(val, 64)
+		}
+		if val, ok := values[1].(string); ok {
+			stamp, _ = strconv.ParseFloat(val, 64)
+		}
+		budget.WithLabelValues(label).Set(rate)
+		heartbeat.WithLabelValues(label).Set(stamp / 1000)
 		length.WithLabelValues(label).Set(float64(size[i].Val()))
 		age := 0.0
 		if rows := head[i].Val(); len(rows) > 0 {

@@ -15,6 +15,7 @@ type Projection interface {
 	Apply(context.Context, Progress, []Event) ([]counter.Snapshot, error)
 }
 type Stream interface {
+	Reporter
 	Init(context.Context, Progress) error
 	Read(context.Context, Progress) ([]Event, error)
 	Cleanup(context.Context, Progress) error
@@ -23,9 +24,10 @@ type Publisher interface {
 	Publish(context.Context, []counter.Snapshot) error
 }
 type Worker struct {
-	DB    Projection
-	Queue Stream
-	Cache Publisher
+	DB       Projection
+	Queue    Stream
+	Cache    Publisher
+	Interval time.Duration
 }
 
 func (w Worker) Run(ctx context.Context) error {
@@ -35,12 +37,17 @@ func (w Worker) Run(ctx context.Context) error {
 	}
 	life, cancel := context.WithCancel(ctx)
 	defer cancel()
-	done := make(chan error, len(parts))
-	for _, p := range parts {
-		go func() { done <- w.consume(life, p) }()
+	done := make(chan error, len(parts)+1)
+	meters := make([]*Meter, len(parts))
+	for i, p := range parts {
+		m := &Meter{}
+		m.record(p.Committed, 0)
+		meters[i] = m
+		go func() { done <- w.consume(life, p, m) }()
 	}
+	go func() { done <- w.feedback(life, parts, meters) }()
 	var first error
-	for range parts {
+	for range len(parts) + 1 {
 		if e := <-done; e != nil && first == nil {
 			first = e
 			cancel()
@@ -48,7 +55,7 @@ func (w Worker) Run(ctx context.Context) error {
 	}
 	return first
 }
-func (w Worker) consume(ctx context.Context, p Progress) error {
+func (w Worker) consume(ctx context.Context, p Progress, m *Meter) error {
 	dirty := true
 	retry := time.Duration(0)
 	for ctx.Err() == nil {
@@ -64,6 +71,9 @@ func (w Worker) consume(ctx context.Context, p Progress) error {
 		cancel()
 		retry = 100 * time.Millisecond
 		if err == nil {
+			if n > 0 {
+				m.record(p.Committed, n)
+			}
 			if n >= Batch {
 				retry = 0
 			}
@@ -83,6 +93,7 @@ func (w Worker) consume(ctx context.Context, p Progress) error {
 				return ErrFenced
 			}
 			p = current
+			m.record(p.Committed, 0)
 			dirty = true
 		}
 		retry = 2 * time.Second

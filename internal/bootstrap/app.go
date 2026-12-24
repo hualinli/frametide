@@ -134,9 +134,13 @@ func run(lifetime context.Context, worker bool, project string) error {
 	if _, err := pool.ExecContext(ctx, "SELECT cover_due_at FROM videos LIMIT 0"); err != nil {
 		return errors.New("media tables unavailable; run make migrate")
 	}
+	interval, err := setting("FT_LIKE_FEEDBACK_MS", 500, 1000)
+	if err != nil || interval < 100 {
+		return errors.New("FT_LIKE_FEEDBACK_MS must be 100..1000")
+	}
 	if project == "comment" {
 		slog.Info("starting comment like worker", "partitions", interaction.Partitions)
-		return (interaction.Worker{DB: interactionpg.NewComments(db), Queue: state.State{Client: rdb, Kind: interaction.CommentLikes}}).Run(lifetime)
+		return (interaction.Worker{Interval: time.Duration(interval) * time.Millisecond, DB: interactionpg.NewComments(db), Queue: state.State{Client: rdb, Kind: interaction.CommentLikes}}).Run(lifetime)
 	}
 	if project == "video" {
 		cache, err := cacheClient()
@@ -145,7 +149,7 @@ func run(lifetime context.Context, worker bool, project string) error {
 		}
 		defer cache.Close()
 		store := interactionpg.New(db)
-		w := interaction.Worker{DB: store, Queue: state.State{Client: rdb}, Cache: countcache.Cache{Client: cache, DB: store}}
+		w := interaction.Worker{Interval: time.Duration(interval) * time.Millisecond, DB: store, Queue: state.State{Client: rdb}, Cache: countcache.Cache{Client: cache, DB: store}}
 		slog.Info("starting interaction worker", "partitions", interaction.Partitions)
 		return w.Run(lifetime)
 	}

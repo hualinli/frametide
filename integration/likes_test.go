@@ -406,3 +406,62 @@ func TestRevisionWindow(t *testing.T) {
 		t.Fatal("failed CAS consumed the idempotency key")
 	}
 }
+
+func TestPolicyFeedback(t *testing.T) {
+	if os.Getenv("FT_TEST_UPLOADS") != "1" {
+		t.Skip("set FT_TEST_UPLOADS=1 for disposable Redis")
+	}
+	ctx := t.Context()
+	client := likeRedis(t)
+	q := state.State{Client: client}
+	p := interaction.Progress{PartitionID: 2, Epoch: 1, Fence: 10, Committed: "0-0"}
+	ok(t, q.Init(ctx, p))
+	write := func(id int64, on bool, op uuid.UUID) error {
+		vals, obs, e := q.States(ctx, 2, []int64{id})
+		ok(t, e)
+		_, err := q.Mutate(ctx, 2, id, on, vals[id], obs, op)
+		return err
+	}
+	send := func(seq int64, rate int) error {
+		return q.PublishPolicy(ctx, []interaction.Feedback{{Progress: p, Seq: seq, Rate: rate}})
+	}
+	first := uuid.New()
+	ok(t, write(11, true, first))
+	ok(t, send(2, 0))
+	ok(t, send(1, -1))
+	ok(t, write(11, true, first))
+	ok(t, write(11, true, uuid.New()))
+	retry := uuid.New()
+	if e := write(12, true, retry); e == nil {
+		t.Fatal("paused queue accepted")
+	}
+	ok(t, send(3, 1))
+	ok(t, write(12, true, retry))
+	if e := write(13, true, uuid.New()); e == nil {
+		t.Fatal("over budget")
+	}
+	events, e := q.Read(ctx, p)
+	ok(t, e)
+	if len(events) != 2 {
+		t.Fatal(events)
+	}
+	samples, e := q.Measure(ctx, []interaction.Progress{p})
+	ok(t, e)
+	if samples[0].Backlog != 2 {
+		t.Fatal(samples)
+	}
+	newer := p
+	newer.Fence++
+	ok(t, q.Init(ctx, newer))
+	if e = send(4, 0); !errors.Is(e, interaction.ErrFenced) {
+		t.Fatal("stale feedback", e)
+	}
+	if e = q.Init(ctx, p); !errors.Is(e, interaction.ErrFenced) {
+		t.Fatal("stale install", e)
+	}
+	ok(t, write(13, true, uuid.New()))
+	ok(t, client.HSet(ctx, "ft:like:{2}:e1:policy", "at", 0).Err())
+	if e = write(14, true, uuid.New()); e == nil {
+		t.Fatal("expired heartbeat")
+	}
+}
