@@ -62,3 +62,5 @@ Go 短视频后端设计文档 · 2026-12-21 · 开发中
 - [M3.2 短视频发布与播放决策](publication.md)
 
 - [异步评论点赞与分区压测](async-comment-likes.md)
+
+- [M10 Redis State 内存、热点与回源实验](m10.md)

@@ -1,0 +1,7 @@
+round,mode,kind,n,users,buckets,keys,sample_encoding,bytes,bytes_per_op,ops_per_exec_sec,batch_p95_ms,stream,pending,revision,recent,residual
+1,striped,noop,120000,120000,512,8224,listpackex,6932328,57.77,88017,4.40,0,0,0,0,6982728
+1,striped,noop,120000,120000,128,2080,listpackex,6225656,51.88,82381,4.43,0,0,0,0,6225656
+1,striped,noop,120000,120000,32,544,listpackex,6133848,51.12,85693,4.20,0,0,0,0,6133848
+1,striped,noop,120000,120000,16,288,listpackex,6266480,52.22,66970,4.73,0,0,0,0,6266480
+1,striped,noop,120000,120000,8,160,hashtable,8866176,73.88,91515,4.88,0,0,0,0,8866176
+1,striped,noop,120000,120000,4,96,hashtable,8824232,73.54,98076,3.73,0,0,0,0,8824232

@@ -1,0 +1,2 @@
+round,hot_pct,buckets_per_partition,peak_partition_entries,hot_sample_encoding,bytes_per_op,redis_us_per_eval,pipeline_p95_ms,ops_per_exec_sec
+1,90,2048,5437418,hashtable,75.34,7.978,4.317,88548

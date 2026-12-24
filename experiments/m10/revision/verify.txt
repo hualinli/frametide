@@ -1,0 +1,5 @@
+current one winner; expiry isolated; unguarded ABA reproduced; stale deadline rejected
+short one winner; expiry isolated; unguarded ABA reproduced; stale deadline rejected
+hash64 one winner; expiry isolated; unguarded ABA reproduced; stale deadline rejected
+hash256 one winner; expiry isolated; unguarded ABA reproduced; stale deadline rejected
+hash1024 one winner; expiry isolated; unguarded ABA reproduced; stale deadline rejected
