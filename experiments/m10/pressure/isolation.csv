@@ -1,0 +1,3 @@
+load,video_allowed,comment_allowed,healthy_allowed,stale_fence,stale_seq
+balanced,619,309,3000,rejected,rejected
+skew,619,309,3000,rejected,rejected

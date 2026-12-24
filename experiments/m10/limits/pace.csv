@@ -1,0 +1,5 @@
+round,resource,mode,class,offered,ok,ok100ms,rejected,errors,p95_ms,p99_ms,peak_inflight,peak_go,peak_resource,max_queue_age_ms,pg_waits,last_bad_after_ms,queue_recover_ms
+1,queue,pace,0,500,500,500,0,0,2.300,5.424,5,4,30,576,0,0,0
+1,queue,pace,1,1500,255,255,1245,0,1.582,8.421,5,4,30,576,0,3,0
+2,queue,pace,0,500,500,500,0,0,1.077,3.765,17,10,28,538,0,0,0
+2,queue,pace,1,1500,253,253,1247,0,0.908,2.415,17,10,28,538,0,103,0
