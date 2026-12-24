@@ -3,6 +3,7 @@ package state
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 	"strconv"
 	"strings"
@@ -30,20 +31,34 @@ func (s State) prefix(p int) string {
 func (s State) keys(actor int64, part int) []string {
 	k := s.prefix(part)
 	u := k + strconv.FormatInt(actor, 10) + ":"
-	return []string{k + "stream", k + "tail", u + "pending", u + "recent", u + "revision"}
+	return []string{k + "stream", k + "tail", u + "pending", u + "recent", s.revisionKey(actor, part)}
 }
 
-const states = `
-local out={redis.call('GET',KEYS[5]) or '0-0'}
+func (s State) revisionKey(actor int64, part int) string {
+	tag := "v"
+	if s.Kind == interaction.CommentLikes {
+		tag = "c"
+	}
+	return fmt.Sprintf("r%s{%d}%d", tag, part, interaction.Epoch) + string(binary.BigEndian.AppendUint64(nil, uint64(actor)))
+}
+
+// Use the same Redis clock when capturing and checking an observation.
+// A delayed write must not see an expired revision as the original absence.
+const redisClock = `
+local t=redis.call('TIME')
+local now=tonumber(t[1])*1000+math.floor(tonumber(t[2])/1000)
+`
+const states = redisClock + `
+local out={redis.call('GET',KEYS[5]) or '0-0',tostring(now+5000)}
 if #ARGV==0 then return out end
 local overlay=redis.call('HMGET',KEYS[3],unpack(ARGV))
 local recent=redis.call('ZMSCORE',KEYS[4],unpack(ARGV))
 for i=1,#ARGV do
- out[i+1]=overlay[i] and string.sub(overlay[i],1,1) or (recent[i] and '1' or '?')
+ out[i+2]=overlay[i] and string.sub(overlay[i],1,1) or (recent[i] and '1' or '?')
 end
 return out`
 
-func (s State) States(ctx context.Context, actor int64, ids []int64) (map[int64]bool, string, error) {
+func (s State) States(ctx context.Context, actor int64, ids []int64) (map[int64]bool, interaction.Observation, error) {
 	var groups [interaction.Partitions][]int64
 	for _, id := range ids {
 		p := s.Kind.Route(actor, id)
@@ -65,29 +80,46 @@ func (s State) States(ctx context.Context, actor int64, ids []int64) (map[int64]
 		return nil
 	})
 	if err != nil {
-		return nil, "", err
+		return nil, interaction.Observation{}, err
 	}
 	out := map[int64]bool{}
 	var revisions []string
+	var deadline int64
 	for p, cmd := range cmds {
 		if cmd == nil {
 			continue
 		}
 		r, err := cmd.StringSlice()
-		if err != nil || len(r) != len(groups[p])+1 {
-			return nil, "", interaction.ErrGap
+		if err != nil || len(r) != len(groups[p])+2 {
+			return nil, interaction.Observation{}, interaction.ErrGap
 		}
 		revisions = append(revisions, r[0])
-		for i, v := range r[1:] {
+		until, err := strconv.ParseInt(r[1], 10, 64)
+		if err != nil {
+			return nil, interaction.Observation{}, err
+		}
+		if deadline == 0 || until < deadline {
+			deadline = until
+		}
+		for i, v := range r[2:] {
 			if v != "?" {
 				out[groups[p][i]] = v == "1"
 			}
 		}
 	}
-	return out, strings.Join(revisions, ","), nil
+	return out, interaction.Observation{Version: strings.Join(revisions, ","), DeadlineMS: deadline}, nil
 }
 
-func (s State) Revision(ctx context.Context, actor int64, ids []int64) (string, error) {
+// State uses a single Redis instance. Compare every partition in the same
+// script as TIME so that even a stalled client cannot validate a stale read.
+var current = redis.NewScript(redisClock + `
+if now>=tonumber(ARGV[1]) then return 0 end
+local versions=redis.call('MGET',unpack(KEYS))
+for i=1,#KEYS do versions[i]=versions[i] or '0-0' end
+if table.concat(versions,',')==ARGV[2] then return 1 end
+return 0`)
+
+func (s State) Current(ctx context.Context, actor int64, ids []int64, obs interaction.Observation) (bool, error) {
 	var used [interaction.Partitions]bool
 	for _, id := range ids {
 		used[s.Kind.Route(actor, id)] = true
@@ -95,26 +127,19 @@ func (s State) Revision(ctx context.Context, actor int64, ids []int64) (string, 
 	var keys []string
 	for p, v := range used {
 		if v {
-			keys = append(keys, s.keys(actor, p)[4])
+			keys = append(keys, s.revisionKey(actor, p))
 		}
 	}
-	vals, err := s.Client.MGet(ctx, keys...).Result()
-	if err != nil {
-		return "", err
+	if len(keys) == 0 {
+		return false, nil
 	}
-	revisions := make([]string, len(vals))
-	for i, v := range vals {
-		revisions[i] = "0-0"
-		if v != nil {
-			revisions[i] = v.(string)
-		}
-	}
-	return strings.Join(revisions, ","), nil
+	return current.Run(ctx, s.Client, keys, obs.DeadlineMS, obs.Version).Bool()
 }
 
 // Compare the per-user revision after a possible SQL read. Stream IDs never
 // pass through floating point. All state-changing keys share one Redis slot.
-var mutate = redis.NewScript(`
+var mutate = redis.NewScript(redisClock + `
+if now>=tonumber(ARGV[11]) then return -1 end
 local expected={'stream','string','hash','zset','string','hash','string'}
 for i,k in ipairs(KEYS) do
  local kind=redis.call('TYPE',k).ok
@@ -150,7 +175,7 @@ if ARGV[4]=='1' then
  redis.call('ZREMRANGEBYRANK',KEYS[4],0,-tonumber(ARGV[10])-1)
  redis.call('EXPIRE',KEYS[4],604800)
 else redis.call('ZREM',KEYS[4],ARGV[3]) end
-redis.call('SET',KEYS[5],id,'EX',86400)
+redis.call('SET',KEYS[5],id,'EX',60)
 remember()
 return 1`)
 
@@ -168,13 +193,13 @@ func flag(on bool) string {
 	}
 	return "0"
 }
-func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen string, op uuid.UUID) (bool, error) {
+func (s State) Mutate(ctx context.Context, actor, id int64, on, known bool, gen interaction.Observation, op uuid.UUID) (bool, error) {
 	part := s.Kind.Route(actor, id)
 	k := s.keys(actor, part)
 	bucket, field, intent := s.operation(part, actor, id, on, op)
 	legacy := s.prefix(part) + strconv.FormatInt(actor, 10) + ":revision:" + op.String()
 	k = append(k, bucket, legacy)
-	n, e := mutate.Run(ctx, s.Client, k, gen, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String(), field, intent, s.recentLimit()).Int()
+	n, e := mutate.Run(ctx, s.Client, k, gen.Version, actor, id, flag(on), flag(known), time.Now().UnixMicro(), s.Kind.String(), field, intent, s.recentLimit(), gen.DeadlineMS).Int()
 	if s.writes != nil {
 		result := "rejected"
 		if e != nil {

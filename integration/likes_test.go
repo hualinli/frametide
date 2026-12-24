@@ -353,3 +353,56 @@ func TestRecentBound(t *testing.T) {
 		}
 	}
 }
+
+func TestRevisionWindow(t *testing.T) {
+	if os.Getenv("FT_TEST_UPLOADS") != "1" {
+		t.Skip("set FT_TEST_UPLOADS=1 for disposable Redis")
+	}
+	ctx := t.Context()
+	client := likeRedis(t)
+	s := state.State{Client: client, Kind: interaction.CommentLikes}
+	for _, p := range []int{1, 2} {
+		ok(t, s.Init(ctx, interaction.Progress{PartitionID: p, Epoch: interaction.Epoch, Committed: "0-0"}))
+	}
+	ids := []int64{1, 2}
+	const actor int64 = 129124918955606016
+	_, batch, err := s.States(ctx, actor, ids)
+	ok(t, err)
+	_, absent, err := s.States(ctx, actor, ids[:1])
+	ok(t, err)
+	if valid, err := s.Current(ctx, actor, ids, batch); err != nil || !valid {
+		t.Fatal(valid, err)
+	}
+	_, err = s.Mutate(ctx, actor, 1, true, false, absent, uuid.New())
+	ok(t, err)
+	if valid, err := s.Current(ctx, actor, ids, batch); err != nil || valid {
+		t.Fatal("missed update", valid, err)
+	}
+	key := "rc{1}1" + string(binary.BigEndian.AppendUint64(nil, uint64(actor)))
+	ttl, err := client.PTTL(ctx, key).Result()
+	ok(t, err)
+	if ttl <= 0 || ttl > time.Minute {
+		t.Fatal("revision ttl", ttl)
+	}
+	// Simulate the missing -> written -> missing sequence without sleeping 60 seconds.
+	ok(t, client.Del(ctx, key).Err())
+	absent.DeadlineMS = 1
+	batch.DeadlineMS = 1
+	if valid, err := s.Current(ctx, actor, ids, batch); err != nil || valid {
+		t.Fatal("expired read", valid, err)
+	}
+	op := uuid.New()
+	if _, err = s.Mutate(ctx, actor, 1, false, true, absent, op); !errors.Is(err, interaction.ErrRetry) {
+		t.Fatal("expired write", err)
+	}
+	values, fresh, err := s.States(ctx, actor, ids[:1])
+	ok(t, err)
+	if !values[1] {
+		t.Fatal("lost pending state")
+	}
+	changed, err := s.Mutate(ctx, actor, 1, false, true, fresh, op)
+	ok(t, err)
+	if !changed {
+		t.Fatal("failed CAS consumed the idempotency key")
+	}
+}

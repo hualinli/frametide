@@ -85,10 +85,17 @@ type History interface {
 	Relations
 	Likes(context.Context, int64, Page) ([]Entry, error)
 }
+
+// Observation bounds the lifetime of a read across an optional SQL lookup.
+// Only the state adapter interprets its clock and revision format.
+type Observation struct {
+	Version    string
+	DeadlineMS int64
+}
 type WriteState interface {
-	Revision(context.Context, int64, []int64) (string, error)
-	States(context.Context, int64, []int64) (map[int64]bool, string, error)
-	Mutate(context.Context, int64, int64, bool, bool, string, uuid.UUID) (bool, error)
+	Current(context.Context, int64, []int64, Observation) (bool, error)
+	States(context.Context, int64, []int64) (map[int64]bool, Observation, error)
+	Mutate(context.Context, int64, int64, bool, bool, Observation, uuid.UUID) (bool, error)
 }
 type Online interface {
 	WriteState
@@ -112,10 +119,10 @@ func (s Likes) States(ctx context.Context, actor int64, ids []int64) (map[int64]
 }
 
 // A state absent from both the overlay and the bounded ZSet is unknown.
-func (s Engine) resolve(ctx context.Context, actor int64, ids []int64) (map[int64]bool, string, error) {
+func (s Engine) resolve(ctx context.Context, actor int64, ids []int64) (map[int64]bool, Observation, error) {
 	states, gen, err := s.Online.States(ctx, actor, ids)
 	if err != nil {
-		return nil, "", apperr.LikeBusy
+		return nil, Observation{}, apperr.LikeBusy
 	}
 	var missing []int64
 	for _, v := range ids {
@@ -126,7 +133,7 @@ func (s Engine) resolve(ctx context.Context, actor int64, ids []int64) (map[int6
 	if len(missing) > 0 {
 		cold, e := s.DB.Liked(ctx, actor, missing)
 		if e != nil {
-			return nil, "", e
+			return nil, Observation{}, e
 		}
 		for _, id := range missing {
 			states[id] = cold[id]
@@ -143,11 +150,11 @@ func (s Engine) States(ctx context.Context, actor int64, ids []int64) (map[int64
 		if err != nil {
 			return nil, err
 		}
-		current, err := s.Online.Revision(ctx, actor, ids)
+		current, err := s.Online.Current(ctx, actor, ids, gen)
 		if err != nil {
 			return nil, apperr.LikeBusy
 		}
-		if gen == current {
+		if current {
 			return values, nil
 		}
 	}
