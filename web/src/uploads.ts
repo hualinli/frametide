@@ -1,4 +1,4 @@
-import { request, ApiError } from './api'
+import { request, ApiError, retryDelay } from './api'
 
 export type Asset = {
   id: string
@@ -68,6 +68,7 @@ export async function watch(token: string, id: string, signal: AbortSignal, upda
       body?.code ?? 10004,
       body?.message ?? '状态连接异常',
       res.headers.get('X-Request-ID'),
+      retryDelay(res),
     )
   }
   if (!res.body || !res.headers.get('content-type')?.startsWith('text/event-stream')) throw new Error()

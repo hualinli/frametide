@@ -1,3 +1,4 @@
+import { retryDelay } from '../api'
 import type { SessionEvent } from './scheduler'
 
 type Source = 'latest' | 'following' | 'detail'
@@ -63,11 +64,13 @@ export class Reporter {
         body,
       })
     // Retry the identical sequence once. Reporting failure never pauses playback.
-    void send()
-      .then((r) => {
-        if (r.status >= 500) throw new Error()
-      })
-      .catch(() => send().catch(() => {}))
+    void send().then(
+      (res) => {
+        if (res.status >= 500 || res.status === 429)
+          window.setTimeout(() => void send().catch(() => {}), retryDelay(res) || 500)
+      },
+      () => window.setTimeout(() => void send().catch(() => {}), 500),
+    )
   }
   destroy() {
     this.finish()

@@ -145,7 +145,7 @@ export default function Studio({ user, token, dark, themeButton, children, onExi
           void load()
           return
         }
-        retry = Math.min(delay * 2, 10000)
+        retry = Math.max(Math.min(delay * 2, 10000), err instanceof ApiError ? err.retryMs : 0)
       }
       if (!done && !ac.signal.aborted) {
         const timer = window.setTimeout(() => {

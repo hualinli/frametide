@@ -5,11 +5,20 @@ export const INVALID_SESSION = 11006
 
 type Envelope<T> = { code: number; message: string; data: T }
 
+// The API sends whole seconds. Add jitter after the minimum delay.
+export function retryDelay(res: Response): number {
+  const seconds = Number(res.headers.get('Retry-After'))
+  if (Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86400)
+    return seconds * 1000 + Math.floor(Math.random() * 250)
+  return res.status === 429 || res.status === 503 ? 1000 : 0
+}
+
 export class ApiError extends Error {
   constructor(
     public code: number,
     message: string,
     public requestId: string | null,
+    public retryMs = 0,
   ) {
     super(message)
   }
@@ -39,10 +48,10 @@ export async function request<T>(
   const requestId = res.headers.get('X-Request-ID')
   const body: Envelope<T> | null = await res.json().catch(() => null)
   if (!body || !Number.isInteger(body.code) || typeof body.message !== 'string' || !('data' in body)) {
-    throw new ApiError(10004, '服务暂时不可用，请稍后重试。', requestId)
+    throw new ApiError(10004, '服务暂时不可用，请稍后重试。', requestId, retryDelay(res))
   }
   if (!res.ok || body.code !== 0) {
-    throw new ApiError(body.code, body.message, requestId)
+    throw new ApiError(body.code, body.message, requestId, retryDelay(res))
   }
   return body.data
 }

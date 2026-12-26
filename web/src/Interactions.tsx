@@ -61,6 +61,8 @@ async function like(id: string, on: boolean, token: string) {
     return await send()
   } catch (e) {
     if (e instanceof ApiError && e.code !== 10004) throw e
+    const delay = e instanceof ApiError ? e.retryMs : 0
+    await new Promise((resolve) => setTimeout(resolve, delay || 500))
     return send()
   }
 }
