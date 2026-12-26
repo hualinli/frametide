@@ -199,7 +199,7 @@ func run(lifetime context.Context, worker bool, project string) error {
 	if err != nil {
 		return errors.New("invalid FT_FOLLOW_CACHE")
 	}
-	if _, err := pool.ExecContext(lifetime, "SELECT follower_id,avatar_id,committed,aggregate_id FROM follows,profiles,like_progress,outbox_events,feed_pull_authors LIMIT 0"); err != nil {
+	if _, err := pool.ExecContext(lifetime, "SELECT follower_id,avatar_id,committed,aggregate_id,next_attempt_at FROM follows,profiles,like_progress,outbox_events,feed_pull_authors LIMIT 0"); err != nil {
 		return errors.New("social tables unavailable; run make migrate")
 	}
 	store := socialpg.New(db)
