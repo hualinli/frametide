@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"golang.org/x/sync/errgroup"
 	"strconv"
 	"strings"
 	"time"
@@ -48,7 +49,12 @@ func RunRelay(ctx context.Context) error {
 	}
 	defer client.Close()
 	publisher := kafka.Publisher{Client: client, Routes: map[string]string{video.FirstPublished: publicationTopic, comment.Deleted: cleanupTopic}}
-	return (outbox.Relay{Store: outboxpg.New(db), Publisher: publisher, Batch: batch, Poll: time.Duration(ms) * time.Millisecond}).Run(ctx)
+	group, life := errgroup.WithContext(ctx)
+	for route := range publisher.Routes {
+		r := outbox.Relay{Store: outboxpg.New(db), Publisher: publisher, Route: route, Batch: batch, Poll: time.Duration(ms) * time.Millisecond}
+		group.Go(func() error { return r.Run(life) })
+	}
+	return group.Wait()
 }
 
 const cleanupTopic = "frametide.comment.deleted"

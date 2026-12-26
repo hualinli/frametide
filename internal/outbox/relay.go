@@ -4,41 +4,62 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math/rand/v2"
 	"time"
 )
 
+type Failure struct {
+	ID       int64
+	Reason   string
+	Attempts int
+	Due      time.Time
+	Dead     bool
+}
+type Result struct {
+	Ack         []int64
+	Failures    []Failure
+	Unavailable error
+}
 type Store interface {
-	Pending(context.Context, int) ([]Event, error)
-	Confirm(context.Context, []int64) error
+	Due(context.Context, string, int) ([]Event, error)
+	Finish(context.Context, Result) error
 }
 type Publisher interface {
-	// Partial success returns acknowledged IDs even when another record failed.
-	Publish(context.Context, []Event) ([]int64, error)
+	Publish(context.Context, []Event) Result
 }
 type Relay struct {
 	Store     Store
 	Publisher Publisher
+	Route     string
 	Batch     int
 	Poll      time.Duration
 }
 
 func (r Relay) Once(ctx context.Context) (int, error) {
-	events, err := r.Store.Pending(ctx, r.Batch)
+	events, err := r.Store.Due(ctx, r.Route, r.Batch)
 	if err != nil || len(events) == 0 {
 		return 0, err
 	}
-	ids, sendErr := r.Publisher.Publish(ctx, events)
-	if len(ids) == 0 {
-		return 0, sendErr
+	result := r.Publisher.Publish(ctx, events)
+	// Transport-wide errors leave the unacknowledged rows untouched. No mass
+	// retry updates while a broker is offline.
+	if len(result.Failures) > 0 || len(result.Ack) > 0 {
+		if err = r.Store.Finish(ctx, result); err != nil {
+			return 0, err
+		}
 	}
-	return len(ids), errors.Join(sendErr, r.Store.Confirm(ctx, ids))
+	return len(result.Ack), result.Unavailable
 }
-
+func Backoff(attempt int) time.Duration {
+	delay := 100 * time.Millisecond << min(max(0, attempt-1), 6)
+	return delay/2 + rand.N(delay/2)
+}
 func (r Relay) Run(ctx context.Context) error {
-	if r.Batch <= 0 || r.Poll <= 0 {
+	if r.Batch <= 0 || r.Poll <= 0 || r.Route == "" {
 		return errors.New("invalid relay settings")
 	}
-	delay := time.Duration(0)
+	failures := 0
+	var delay time.Duration
 	for ctx.Err() == nil {
 		if delay > 0 {
 			select {
@@ -48,18 +69,24 @@ func (r Relay) Run(ctx context.Context) error {
 			}
 		}
 		work, cancel := context.WithTimeout(ctx, 15*time.Second)
-		n, err := r.Once(work)
+		probe := r
+		if failures >= 3 {
+			probe.Batch = 1
+		}
+		n, err := probe.Once(work)
 		cancel()
-		switch {
-		case err != nil:
+		if err != nil {
+			failures++
+			delay = Backoff(failures)
 			if ctx.Err() == nil {
-				slog.Warn("outbox batch will retry", "acknowledged", n, "error", err)
+				slog.Warn("outbox route backing off", "route", r.Route, "failures", failures, "delay", delay, "error", err)
 			}
-			delay = min(5*time.Second, max(250*time.Millisecond, 2*delay))
-		case n == 0:
+			continue
+		}
+		failures = 0
+		delay = 0
+		if n == 0 {
 			delay = r.Poll
-		default:
-			delay = 0
 		}
 	}
 	return nil

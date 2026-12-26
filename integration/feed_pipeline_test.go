@@ -63,7 +63,7 @@ func TestFeedPipeline(t *testing.T) {
 	defer consumer.Close()
 	store := outboxpg.New(db)
 	publisher := kafka.Publisher{Client: producer, Routes: map[string]string{video.FirstPublished: topic}}
-	relay := outbox.Relay{Store: store, Publisher: publisher, Batch: 200}
+	relay := outbox.Relay{Store: store, Publisher: publisher, Route: video.FirstPublished, Batch: 200}
 	payload, e := json.Marshal(video.Publication{AuthorID: 1, VideoID: 14, Micros: now.UnixMicro()})
 	ok(t, e)
 	event := outbox.Event{ID: actor, AggregateID: 14, EventType: video.FirstPublished, SchemaVersion: 1, Payload: payload, CreatedAt: now}
@@ -71,8 +71,11 @@ func TestFeedPipeline(t *testing.T) {
 	// Send without cleanup to model interruption after ACK, then repeat via the relay.
 	rows, e := store.Pending(ctx, 200)
 	ok(t, e)
-	_, e = publisher.Publish(ctx, rows)
-	ok(t, e)
+	result := publisher.Publish(ctx, rows)
+	ok(t, result.Unavailable)
+	if len(result.Ack) != 1 {
+		t.Fatal(result)
+	}
 	n, e := relay.Once(ctx)
 	ok(t, e)
 	left, e := store.Pending(ctx, 200)

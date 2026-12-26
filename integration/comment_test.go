@@ -26,6 +26,9 @@ func TestDiscussion(t *testing.T) {
 	ddl, err := os.ReadFile("../db/migrations/000007_following.up.sql")
 	ok(t, err)
 	ok(t, db.Exec(string(ddl)).Error)
+	delivery, readErr := os.ReadFile("../db/migrations/000011_delivery.up.sql")
+	ok(t, readErr)
+	ok(t, db.Exec(string(delivery)).Error)
 	for _, ext := range []string{"up", "down", "up"} {
 		sql, e := os.ReadFile("../db/migrations/000009_comments." + ext + ".sql")
 		ok(t, e)

@@ -8,6 +8,7 @@ import (
 )
 
 type Event struct {
+	Attempts      int             `json:"-"`
 	ID            int64           `json:"event_id,string"`
 	EventType     string          `json:"event_type"`
 	AggregateID   int64           `json:"aggregate_id,string"`
