@@ -27,13 +27,13 @@ const publishPolicy = redisClock + `
 local old=redis.call('HMGET',KEYS[1],'fence','seq')
 if old[1]~=ARGV[1] then return 0 end
 if tonumber(old[2])>=tonumber(ARGV[2]) then return -1 end
-redis.call('HSET',KEYS[1],'seq',ARGV[2],'rate',ARGV[3],'at',now)
+redis.call('HSET',KEYS[1],'seq',ARGV[2],'rate',ARGV[3],'at',now,'phase',ARGV[4])
 return 1`
 
 func (s State) PublishPolicy(ctx context.Context, rows []interaction.Feedback) error {
 	cmds, err := s.Client.Pipelined(ctx, func(p redis.Pipeliner) error {
 		for _, r := range rows {
-			p.Eval(ctx, publishPolicy, []string{s.prefix(r.PartitionID) + "policy"}, fence(r.Fence), r.Seq, r.Rate)
+			p.Eval(ctx, publishPolicy, []string{s.prefix(r.PartitionID) + "policy"}, fence(r.Fence), r.Seq, r.Rate, r.Phase)
 		}
 		return nil
 	})

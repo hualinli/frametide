@@ -47,7 +47,7 @@ func (s Cursors) advance(db *gorm.DB, p interaction.Progress, last string) error
 		return r.Error
 	}
 	if r.RowsAffected != 1 {
-		return interaction.ErrFenced
+		return interaction.ErrProgressConflict
 	}
 	return nil
 }

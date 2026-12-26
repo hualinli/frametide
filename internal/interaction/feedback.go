@@ -9,7 +9,10 @@ import (
 )
 
 // Counters are cumulative. A failed sampling round never loses a commit.
-type Meter struct{ value atomic.Pointer[reading] }
+type Meter struct {
+	value atomic.Pointer[reading]
+	phase atomic.Int32
+}
 type reading struct {
 	cursor string
 	total  int64
@@ -26,6 +29,7 @@ func (m *Meter) record(cursor string, n int) {
 type Feedback struct {
 	Progress
 	Rate       int
+	Phase      string
 	Seq        int64
 	Total      int64
 	Controller pressure.Controller
@@ -72,6 +76,11 @@ func (w Worker) feedback(ctx context.Context, parts []Progress, meters []*Meter)
 				f.Total = totals[i]
 				f.Seq++
 				f.Rate = f.Controller.Observe(s)
+				phase := phase(meters[i].phase.Load())
+				f.Phase = phase.String()
+				if phase == paused {
+					f.Rate = pressure.Stop
+				}
 			}
 			last = now
 			err = w.Queue.PublishPolicy(work, policies)

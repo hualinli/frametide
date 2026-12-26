@@ -101,7 +101,7 @@ func TestLikeProjection(t *testing.T) {
 	ok(t, e)
 	old := p
 	p = claim()
-	if _, e = store.Apply(ctx, old, before); !errors.Is(e, interaction.ErrFenced) {
+	if _, e = store.Apply(ctx, old, before); !errors.Is(e, interaction.ErrProgressConflict) {
 		t.Fatal(e)
 	}
 	if !set(11, false, uuid.New()) || set(11, true, original) {
@@ -129,7 +129,7 @@ func TestLikeProjection(t *testing.T) {
 		}
 		rows, e := store.Apply(ctx, p, events)
 		ok(t, e)
-		if _, e = store.Apply(ctx, p, events); !errors.Is(e, interaction.ErrFenced) {
+		if _, e = store.Apply(ctx, p, events); !errors.Is(e, interaction.ErrProgressConflict) {
 			t.Fatal("duplicate commit", e)
 		}
 		p.Committed = events[len(events)-1].ID
@@ -242,7 +242,7 @@ func TestCommentProjection(t *testing.T) {
 	}
 	events, e := queue.Read(ctx, old)
 	ok(t, e)
-	if _, e = store.Apply(ctx, old, events); !errors.Is(e, interaction.ErrFenced) {
+	if _, e = store.Apply(ctx, old, events); !errors.Is(e, interaction.ErrProgressConflict) {
 		t.Fatal(e)
 	}
 	p, e := store.Position(ctx, 1)
@@ -253,7 +253,7 @@ func TestCommentProjection(t *testing.T) {
 		t.Helper()
 		_, e := store.Apply(ctx, p, events)
 		ok(t, e)
-		if _, e = store.Apply(ctx, p, events); !errors.Is(e, interaction.ErrFenced) {
+		if _, e = store.Apply(ctx, p, events); !errors.Is(e, interaction.ErrProgressConflict) {
 			t.Fatal("duplicate batch", e)
 		}
 		p.Committed = events[len(events)-1].ID
