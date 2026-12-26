@@ -192,3 +192,7 @@ user 和列表 items 中每个人包含 id、username、nickname、bio、avatar_
 有效条目含 id、body、author、created_at、deleted、like_count、liked、reply_count、can_delete、is_creator。楼内条目还含 root_id、parent_id；直接父评论仍可见时包含 reply_to。删除的主评论只保留 id、created_at、deleted、reply_count，前端显示占位，不恢复作者和正文。客户端应将正文作为纯文本。
 
 空白正文、超过 500 个 Unicode 码点、非法父 ID 或缺少请求标识返回 400 / 19001。重试沿用同一个请求键和相同正文、目标，换内容或尝试恢复已删除的评论返回 409 / 19002。非法分页参数为 400 / 16005，越权、跨作品回复或目标已删除为 404。
+
+## M10 准入
+
+超过用户或 IP 额度返回 429（10003）。并发或 State 水位保护返回 503（10008），点赞队列背压返回 503（17003）。等待 Retry-After 指示的秒数后再重试，同一意图沿用原 Idempotency-Key。额度与资源策略详见[准入设计](protection.md)。

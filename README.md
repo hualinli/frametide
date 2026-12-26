@@ -136,3 +136,5 @@ unset token payload password
 - [用户模块](internal/user/service.go)使用 Argon2id 和独立随机盐。每次哈希用 19 MiB 内存、两次迭代、一个并行通道，开发环境限制每个进程同时执行四次哈希。该上限用于保护资源，公开部署前还要做登录限流和 TLS。
 - [雪花 ID](internal/platform/snowflake/snowflake.go)使用 2026-01-01 UTC 纪元，41 位毫秒、10 位节点和 12 位序号。`FT_NODE_ID` 默认为 0，多实例需分配不同的 0–1023 节点号。进程内检测到时间回拨会拒绝发号。
 - 暂用这里的接口说明和可执行 curl 脚本维护调用约定。前端开始依赖生成客户端或多人并行修改契约时再引入 OpenAPI 和 Swagger UI。
+
+M10 已启用[限流与过载保护](docs/protection.md)。先更新两个点赞 Worker，再切换 API。新增点赞事件要求对应分区存在新鲜反馈。

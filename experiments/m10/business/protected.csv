@@ -1,0 +1,10 @@
+phase,route,requests,ok,429,503,changes,success_p95_ms,success_p99_ms
+burst,comment,20,12,8,0,0,2.832,2.832
+flood,profile,240,240,0,0,0,1.669,2.089
+flood,video,600,119,481,0,91,2.485,2.934
+recover,cold,188,188,0,0,188,12.759,13.581
+recover,hot,940,910,0,30,880,12.137,13.948
+slow,cold,172,172,0,0,172,12.106,13.176
+slow,hot,860,591,0,269,322,12.160,13.821
+stalled,cold,100,100,0,0,100,11.815,12.695
+stalled,hot,500,304,0,196,108,11.225,13.099
