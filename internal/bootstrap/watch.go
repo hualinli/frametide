@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"frametide/internal/delivery"
 	"log/slog"
 	"time"
 
@@ -29,7 +30,7 @@ func RunWatchWorker(ctx context.Context) error {
 	}
 	defer consumer.CloseAllowingRebalance()
 	slog.Info("starting playback analytics worker")
-	return (watch.Kafka{Client: consumer}).Run(ctx, watchpg.New(db))
+	return (watch.Kafka{Client: consumer, Archive: delivery.Postgres{DB: db}}).Run(ctx, watchpg.New(db))
 }
 func watchProducer() (*kgo.Client, error) {
 	return kgo.NewClient(kgo.SeedBrokers(brokers()...), kgo.MaxBufferedRecords(10000), kgo.RequiredAcks(kgo.AllISRAcks()), kgo.RecordDeliveryTimeout(3*time.Second))

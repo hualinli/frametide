@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"frametide/internal/delivery"
 	"time"
 
 	"frametide/internal/feed"
@@ -46,11 +47,12 @@ func RunFeedWorker(ctx context.Context) error {
 		return err
 	}
 	defer cache.Close()
-	client, err := kgo.NewClient(kgo.SeedBrokers(brokers()...), kgo.ConsumerGroup("frametide-following-v1"), kgo.ConsumeTopics(publicationTopic), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
+	const group = "frametide-following-v1"
+	client, err := kgo.NewClient(kgo.SeedBrokers(brokers()...), kgo.ConsumerGroup(group), kgo.ConsumeTopics(publicationTopic), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
 	if err != nil {
 		return err
 	}
 	defer client.CloseAllowingRebalance()
 	worker := feed.Distributor{DB: feedpg.New(db), Boxes: inbox.Boxes{Client: cache, Config: cfg}, Config: cfg}
-	return worker.Run(ctx, client)
+	return worker.Run(ctx, client, group, delivery.Postgres{DB: db})
 }

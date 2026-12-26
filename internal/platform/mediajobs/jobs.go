@@ -11,6 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/twmb/franz-go/pkg/kgo"
 
+	"frametide/internal/delivery"
 	"frametide/internal/media"
 	"frametide/internal/upload"
 )
@@ -67,7 +68,7 @@ func (j *Jobs) Watch(ctx context.Context, id int64) (<-chan *redis.Message, func
 	return sub.Channel(), func() { sub.Close() }, nil
 }
 
-func (j *Jobs) Run(ctx context.Context, service *upload.Service, probe upload.Inspector) {
+func (j *Jobs) Run(ctx context.Context, service *upload.Service, probe upload.Inspector, archive delivery.Archive) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -97,7 +98,9 @@ func (j *Jobs) Run(ctx context.Context, service *upload.Service, probe upload.In
 		for _, r := range f.Records() {
 			var task upload.Task
 			if json.Unmarshal(r.Value, &task) != nil || task.ID <= 0 || (task.State != media.Verifying && task.State != media.Recycling) {
-				slog.Error("invalid media task", "partition", r.Partition, "offset", r.Offset)
+				if delivery.Quarantine(ctx, archive, "frametide-media-v1", r, "invalid_media_task") != nil {
+					return
+				}
 			} else if err := service.Process(ctx, task, probe); err != nil {
 				slog.Warn("media task deferred to sweep", "media_id", task.ID, "error", err)
 			}

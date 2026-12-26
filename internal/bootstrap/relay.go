@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"frametide/internal/delivery"
 	"golang.org/x/sync/errgroup"
 	"strconv"
 	"strings"
@@ -65,11 +66,12 @@ func RunCommentCleaner(ctx context.Context) error {
 		return err
 	}
 	defer pool.Close()
-	client, err := kgo.NewClient(kgo.SeedBrokers(brokers()...), kgo.ConsumerGroup("frametide-comment-cleaner-v1"), kgo.ConsumeTopics(cleanupTopic), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
+	const group = "frametide-comment-cleaner-v1"
+	client, err := kgo.NewClient(kgo.SeedBrokers(brokers()...), kgo.ConsumerGroup(group), kgo.ConsumeTopics(cleanupTopic), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
 	if err != nil {
 		return err
 	}
 	defer client.CloseAllowingRebalance()
 	cleaner := comment.Cleaner{Store: commentpg.New(db)}
-	return kafka.Consume(ctx, client, cleaner.Handle)
+	return (kafka.Consumer{Group: group, Archive: delivery.Postgres{DB: db}, Handle: cleaner.Handle}).Run(ctx, client)
 }

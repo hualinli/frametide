@@ -4,13 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"frametide/internal/delivery"
 	"log/slog"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 
-type Kafka struct{ Client *kgo.Client }
+type Kafka struct {
+	Client  *kgo.Client
+	Archive delivery.Archive
+}
 
 // Results can be partially acknowledged. A retry uses the original session and sequence.
 func (k Kafka) Publish(ctx context.Context, events []Event) error {
@@ -54,7 +58,9 @@ func (k Kafka) Run(ctx context.Context, store Projection) error {
 		for _, r := range records {
 			var event Event
 			if json.Unmarshal(r.Value, &event) != nil || !event.Valid() || event.SessionID.String() != string(r.Key) {
-				slog.Warn("invalid watch snapshot dropped", "partition", r.Partition, "offset", r.Offset)
+				if delivery.Quarantine(ctx, k.Archive, "frametide-watch-v1", r, "invalid_watch_snapshot") != nil {
+					return nil
+				}
 				continue
 			}
 			events = append(events, event)

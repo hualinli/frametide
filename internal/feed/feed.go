@@ -4,7 +4,7 @@ package feed
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"frametide/internal/delivery"
 	"time"
 
 	"frametide/internal/outbox"
@@ -47,7 +47,7 @@ type Distributor struct {
 	Config Config
 }
 
-var ErrInvalid = errors.New("invalid video publication")
+var ErrInvalid = delivery.Invalid("invalid_video_publication")
 
 func (d Distributor) Distribute(ctx context.Context, raw []byte) error {
 	var e outbox.Event

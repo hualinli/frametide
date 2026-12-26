@@ -22,6 +22,7 @@ import (
 	"frametide/internal/comment"
 	commentpg "frametide/internal/comment/postgres"
 	countcache "frametide/internal/counter/cache"
+	"frametide/internal/delivery"
 	"frametide/internal/feed"
 	"frametide/internal/feed/inbox"
 	feedpg "frametide/internal/feed/postgres"
@@ -171,7 +172,7 @@ func run(lifetime context.Context, worker bool, project string) error {
 		go func() { defer close(done); videos.RunCovers(lifetime, probe.FFprobe{Limits: limits}) }()
 		defer func() { <-done }()
 		slog.Info("starting media worker")
-		jobs.Run(lifetime, uploads, probe.FFprobe{Limits: limits})
+		jobs.Run(lifetime, uploads, probe.FFprobe{Limits: limits}, delivery.Postgres{DB: db})
 		return nil
 	}
 	cache, err := cacheClient()

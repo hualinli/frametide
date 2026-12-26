@@ -3,7 +3,7 @@ package comment
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"frametide/internal/delivery"
 
 	"frametide/internal/outbox"
 )
@@ -20,10 +20,10 @@ type Cleaner struct {
 func (c Cleaner) Handle(ctx context.Context, raw []byte) error {
 	var event outbox.Event
 	if err := json.Unmarshal(raw, &event); err != nil {
-		return err
+		return delivery.Invalid("invalid_json")
 	}
 	if event.EventType != Deleted || event.SchemaVersion != 1 || event.AggregateID <= 0 || event.ID <= 0 {
-		return errors.New("invalid comment deletion event")
+		return delivery.Invalid("invalid_comment_deletion")
 	}
 	for {
 		if err := ctx.Err(); err != nil {
