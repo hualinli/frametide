@@ -1,6 +1,8 @@
 package integration
 
 import (
+	"errors"
+	dlq "frametide/internal/delivery"
 	"os"
 	"testing"
 	"time"
@@ -23,6 +25,16 @@ func TestPlaybackProjection(t *testing.T) {
 	frame := int64(20)
 	s := watch.Sample{SessionID: uuid.New(), VideoID: 11, Source: "detail", Seq: 1, Started: now - 10000, Observed: now - 9000}
 	exposure := watch.Event{Sample: s, Actor: 2, Duration: 4000, Received: now}
+	bad := exposure
+	bad.SessionID = uuid.New()
+	bad.VideoID = 999
+	var batchFailure dlq.RecordError
+	if err := store.Apply(ctx, []watch.Event{bad, exposure}); !errors.As(err, &batchFailure) {
+		t.Fatalf("expected isolated batch failure: %v", err)
+	}
+	if err := store.Apply(ctx, []watch.Event{bad}); dlq.Reason(err, 1) != "missing_watch_reference" {
+		t.Fatalf("unexpected missing reference result: %v", err)
+	}
 	start := exposure
 	start.Seq++
 	start.FirstFrame = &frame

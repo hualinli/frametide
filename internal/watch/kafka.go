@@ -36,6 +36,30 @@ type Projection interface {
 	Apply(context.Context, []Event) error
 }
 
+// Apply halves in original order. Earlier successful halves are safe to
+// replay on retry because the projection persists cumulative sequence numbers.
+func (k Kafka) project(ctx context.Context, store Projection, events []Event, records []*kgo.Record) error {
+	if len(events) == 0 {
+		return nil
+	}
+	err := store.Apply(ctx, events)
+	var bad delivery.Invalid
+	var record delivery.RecordError
+	if !errors.As(err, &bad) && !errors.As(err, &record) {
+		return err
+	}
+	if len(events) == 1 {
+		if bad == "" {
+			return err
+		}
+		return k.Archive.Save(ctx, "frametide-watch-v1", records[0], string(bad), 1)
+	}
+	mid := len(events) / 2
+	if err = k.project(ctx, store, events[:mid], records[:mid]); err != nil {
+		return err
+	}
+	return k.project(ctx, store, events[mid:], records[mid:])
+}
 func (k Kafka) Run(ctx context.Context, store Projection) error {
 	defer k.Client.AllowRebalance()
 	for ctx.Err() == nil {
@@ -55,6 +79,7 @@ func (k Kafka) Run(ctx context.Context, store Projection) error {
 			continue
 		}
 		events := make([]Event, 0, len(records))
+		valid := make([]*kgo.Record, 0, len(records))
 		for _, r := range records {
 			var event Event
 			if json.Unmarshal(r.Value, &event) != nil || !event.Valid() || event.SessionID.String() != string(r.Key) {
@@ -64,12 +89,13 @@ func (k Kafka) Run(ctx context.Context, store Projection) error {
 				continue
 			}
 			events = append(events, event)
+			valid = append(valid, r)
 		}
 		// Don't poll past an uncommitted batch. Offset failures can replay the
 		// transaction safely because Apply compares session sequence numbers.
 		for delay := 100 * time.Millisecond; ctx.Err() == nil; delay = min(delay*2, 5*time.Second) {
 			work, cancel := context.WithTimeout(ctx, 10*time.Second)
-			err := store.Apply(work, events)
+			err := k.project(work, store, events, valid)
 			cancel()
 			if err == nil {
 				break

@@ -4,6 +4,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
+	"frametide/internal/delivery"
+	"github.com/jackc/pgx/v5/pgconn"
 	"slices"
 	"sort"
 	"time"
@@ -86,6 +89,27 @@ func newer(a, b historyRow) bool {
 	return a.Seq > b.Seq
 }
 func (s *Store) Apply(ctx context.Context, events []watch.Event) error {
+	err := s.apply(ctx, events)
+	// Only isolate a known data problem. A missing table, lost connection or
+	// ambiguous commit must leave the complete batch retryable.
+	var constraint *pgconn.PgError
+	if !errors.As(err, &constraint) || constraint.Code != "23503" {
+		return err
+	}
+	if len(events) > 1 {
+		return delivery.RecordError{Code: "watch_reference"}
+	}
+	if len(events) == 1 {
+		e := events[0]
+		var missing bool
+		if check := s.db.WithContext(ctx).Raw(`SELECT NOT EXISTS(SELECT 1 FROM videos WHERE id=?) OR
+ (?::bigint>0 AND NOT EXISTS(SELECT 1 FROM users WHERE id=?))`, e.VideoID, e.Actor, e.Actor).Scan(&missing).Error; check == nil && missing {
+			return delivery.Invalid("missing_watch_reference")
+		}
+	}
+	return err
+}
+func (s *Store) apply(ctx context.Context, events []watch.Event) error {
 	// Sort every conflicting key consistently, including first sightings.
 	grouped := map[uuid.UUID][]watch.Event{}
 	var ids []uuid.UUID
