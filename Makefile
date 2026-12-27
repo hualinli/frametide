@@ -92,3 +92,8 @@ comment-up: kafka
 
 comment-cleaner: init
 	@set -a; . ./.env; set +a; exec go run ./cmd/comment-cleaner
+
+SCALE ?= small
+.PHONY: bench-up bench-down bench-seed bench-inspect bench-verify
+bench-up bench-down bench-seed bench-inspect bench-verify:
+	@SCALE=$(SCALE) bash scripts/bench.sh $(@:bench-%=%)

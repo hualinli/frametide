@@ -24,3 +24,17 @@
 普通请求 P95/P99 目标 50/150 ms，Feed 100/250 ms，点赞 50/100 ms。登录、媒体、SSE 单列。非预期错误低于 0.1%，正常拒绝低于 1%，异步积压不能持续增长。点赞落库和普通作者分发 P99 目标 2 和 3 秒，压测后对账零偏差。多个稳态窗口满足条件才称稳定容量。候选阶段预热 30 秒、采样 60–120 秒，短测只作基线。
 
 先检查发生器调度延迟，再结合 Hertz 时延、pprof、连接等待、pg_stat_statements、Redis 命令和内存、Kafka Lag、Stream 年龄、Outbox 与死信指标定位。OpenTelemetry 低比例采样发送至本地 Tempo。对照同样资源和数据前不下优化结论。首轮不改业务性能策略。只停止压测进程，保留压测卷。
+
+## 环境和数据
+
+```sh
+make bench-up SCALE=small
+make bench-seed SCALE=small
+make bench-inspect SCALE=small
+make bench-verify SCALE=small
+make bench-down SCALE=small
+```
+
+Medium 使用 SCALE=medium，两个项目共享一组宿主端口，完整环境逐个启动。目录 .bench/{small,medium} 保存随机测试口令，必须与卷一起保留。bench-down 停止本规模环境并保留卷。seed 限定本地专用库，遇到已有用户即拒绝。只在空库运行一次；生成按批提交，中断后需先检查已写入的阶段。用户仅用于隔离环境，复用一个 Argon2 测试哈希。基准日默认 2026-12-20，直接调用 bash scripts/bench.sh seed --seed 42 --as-of 2026-12-20 可指定生成参数。业务随机 ID 与采样不要求字节级一致。
+
+数据生成器在 Go 中生成实体和关系，按 5 万行分批 COPY，派生统计在 PostgreSQL 集合计算，复用 check-counts.sql 构建和验证。视频按时间分布，评论采用主评论和三条回复，视频及评论点赞带 Zipf 偏斜。历史播放使用简化的 100 条会话/用户规模，其中 30 条登录、70 条匿名，聚合到基准日附近。历史观看聚合不代表长时间分析查询。纯元数据对象键以前缀 synthetic/ 标记。
