@@ -20,6 +20,7 @@ import (
 )
 
 type Guard struct {
+	IPFactor int
 	limits   *ratelimit.Limiter
 	memory   *admission.Memory
 	ordinary chan struct{}
@@ -41,6 +42,10 @@ func (g *Guard) deny(c *app.RequestContext, stage, rule string, err error) {
 	response.Fail(c, err)
 }
 func (g *Guard) allow(ctx context.Context, c *app.RequestContext, name, id string, r, burst int, shared bool) bool {
+	if g.IPFactor > 1 && (name == "ip" || name == "report" || name == "login" || name == "register") {
+		r *= g.IPFactor
+		burst *= g.IPFactor
+	}
 	wait, err := g.limits.Allow(ctx, ratelimit.Rule{Name: name, PerSecond: r, Burst: burst, Shared: shared}, id)
 	if err != nil {
 		g.deny(c, "dependency", name, apperr.Unavailable)

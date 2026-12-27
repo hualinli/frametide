@@ -38,3 +38,14 @@ make bench-down SCALE=small
 Medium 使用 SCALE=medium，两个项目共享一组宿主端口，完整环境逐个启动。目录 .bench/{small,medium} 保存随机测试口令，必须与卷一起保留。bench-down 停止本规模环境并保留卷。seed 限定本地专用库，遇到已有用户即拒绝。只在空库运行一次；生成按批提交，中断后需先检查已写入的阶段。用户仅用于隔离环境，复用一个 Argon2 测试哈希。基准日默认 2026-12-20，直接调用 bash scripts/bench.sh seed --seed 42 --as-of 2026-12-20 可指定生成参数。业务随机 ID 与采样不要求字节级一致。
 
 数据生成器在 Go 中生成实体和关系，按 5 万行分批 COPY，派生统计在 PostgreSQL 集合计算，复用 check-counts.sql 构建和验证。视频按时间分布，评论采用主评论和三条回复，视频及评论点赞带 Zipf 偏斜。历史播放使用简化的 100 条会话/用户规模，其中 30 条登录、70 条匿名，聚合到基准日附近。历史观看聚合不代表长时间分析查询。纯元数据对象键以前缀 synthetic/ 标记。
+
+## 请求发生器
+
+```sh
+make bench-run SCALE=small ARGS="--mode mix --seconds 20 --qps 250"
+IP_FACTOR=20 make bench-profile SCALE=medium
+```
+
+运行前先 up、首次 seed。bench-profile 启动八个 Go 进程并保存 .bench/规模/results 数据，结束后停止进程。默认 IP_FACTOR=1，容量探索用 20，只放大同一出口的 IP、播放上报 IP、登录和注册 IP 规则，服务端 FT_IP_RATE_FACTOR 允许 1–100。认证、用户、账号、连接池和分区保护始终保留。禁止将测试口令用于其他环境。主机需开放本地 28080、29091、6060。API 预计约 1% 的入口采样，TRACE_RATIO 可改，Tempo 查询端口 23200。非压测启动未配置 FT_TRACE_ENDPOINT 时不导出。000012 为 Outbox 增加可空 trace_parent，升级时先迁移。
+
+固定模型按随机打乱的 100 操作区块发送。每批登录、申请后取消各占 1%，注册与真实发布走单独的媒体测试。Play 请求只签名，不下载历史占位对象。watch 发送单条合规累计快照，使用独立会话。已授权用户从 40% 活跃账号池按层抽样，用实际 Session 组件提前建会话。每次最多 256 个在途操作；total 的延迟为成功操作计划到达至完成，wait99 是调度延迟，service99 是客户端发出至完成。上传申请含取消耗时。429 和 503 单列，其他失败和未发出单列。行为模式的 qps 参数表示虚拟用户数，逐页读取真实 Feed 和游标并进行播放授权、思考等待和互动，使用简化观看分布。只在隔离环境执行，临时口令和令牌不进入报告。

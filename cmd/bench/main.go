@@ -62,6 +62,8 @@ func main() {
 		panic("missing action")
 	}
 	switch os.Args[1] {
+	case "run":
+		load()
 	case "seed":
 		seed()
 	default:

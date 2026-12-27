@@ -29,6 +29,7 @@ up)
  for topic in frametide.media.jobs frametide.video.public frametide.comment.deleted frametide.watch.v1; do
  compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --topic "$topic" --create --if-not-exists --partitions 3 --replication-factor 1
  done;;
+stack|run|suite) source scripts/bench-stack.sh;;
 down) compose down;;
 seed) go run ./cmd/bench seed "$@"
  psql_bench -v repair=1 < scripts/check-counts.sql

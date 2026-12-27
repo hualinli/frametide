@@ -250,6 +250,10 @@ func run(lifetime context.Context, worker bool, project string) error {
 		return err
 	}
 	guard := middleware.NewGuard(ratelimit.New(observe, rdb), memory, metrics.Registry, total, heavy, sse)
+	guard.IPFactor, err = setting("FT_IP_RATE_FACTOR", 1, 100)
+	if err != nil {
+		return err
+	}
 	api := httpapi.New(addr, users, sessions, metrics, guard)
 	comments := commentpg.New(db)
 	commentLikes := interactionpg.NewComments(db)

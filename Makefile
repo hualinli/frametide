@@ -97,3 +97,9 @@ SCALE ?= small
 .PHONY: bench-up bench-down bench-seed bench-inspect bench-verify
 bench-up bench-down bench-seed bench-inspect bench-verify:
 	@SCALE=$(SCALE) bash scripts/bench.sh $(@:bench-%=%)
+
+.PHONY: bench-run bench-profile
+bench-run:
+	@SCALE=$(SCALE) bash scripts/bench.sh run $(ARGS)
+bench-profile:
+	@SCALE=$(SCALE) bash scripts/bench.sh suite scripts/bench-profile.sh
