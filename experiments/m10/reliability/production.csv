@@ -1,0 +1,12 @@
+check,result,detail
+video_cut_1,PASS,initial_apply=2 reads=4 followup_cancel=1 likes=31 pending=0 anchor=1
+video_cut_2,PASS,initial_apply=1 reads=4 followup_cancel=1 likes=31 pending=0 anchor=1
+comment_cut_1,PASS,initial_apply=2 reads=4 followup_cancel=1 likes=31 pending=0 anchor=1
+comment_cut_2,PASS,initial_apply=1 reads=4 followup_cancel=1 likes=31 pending=0 anchor=1
+publication,PASS,healthy Feed inbox populated while cleanup blocked
+cleanup,PASS,comment delete delivered after dependency restored
+archive_outage,PASS,other Feed partition advanced while failed suffix stayed pinned
+bad_record,PASS,invalid bytes archived and later same-partition publication delivered
+manual_kafka,PASS,unchanged poison replay archived once at new offset
+manual_outbox,PASS,original ID archived again then manually ignored
+watch_split,PASS,two valid snapshots persisted and one missing video isolated

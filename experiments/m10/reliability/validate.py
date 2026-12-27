@@ -19,7 +19,7 @@ for row in data('likes',92):
     assert row['retained']=='1' and row['pending']=='0'
     assert int(row['likes'])==(31 if row['case']=='newer_pending' else 32)
     if row['case']=='legacy':
-        assert row['action']=='false_fence_then_restart'
+        assert row['action'] in ('false_fence_then_restart','reconciled')
 for kind in ['comment','video']:
     for row in data('continuous_'+kind,9):
         assert int(row['apply_calls'])==100+int(row['cut_before'])

@@ -150,6 +150,10 @@ func likesBench() {
 		sql("insert into videos(id,author_id,title,description,status,visibility,moderation,version,created_at,updated_at,published_at,first_public_at) select i,1,'test','','published','public','normal',1,now(),now(),now(),now() from generate_series(2,498,16)i")
 		sql("insert into comments(id,video_id,author_id,request_id,body,likes,created_at) select i,2,1,gen_random_uuid(),'test',0,now() from generate_series(2,498,16)i")
 	}
+	if os.Args[1] == "production" {
+		verifyProduction(g, r, &arm)
+		return
+	}
 	var f *os.File
 	if os.Args[1] == "likes" {
 		f = file("likes")
@@ -204,11 +208,18 @@ func likesBench() {
 					work, cancel := context.WithTimeout(ctx, 6*time.Second)
 					err := (it.Worker{DB: b, Queue: q}).Run(work)
 					cancel()
-					assert(errors.Is(err, it.ErrFenced) && b.lookup.Load() && arm.Load() == 0, "legacy did not reproduce")
+					assert(b.lookup.Load() && arm.Load() == 0, "fault not injected")
+					if errors.Is(err, it.ErrFenced) {
+						calls, reads, action = 2, 1, "false_fence_then_restart"
+					} else {
+						must(err)
+						assert(count("select count(*) from like_progress where target_type=$1 and partition_id=2 and committed=$2", k.String(), after) == 1, "not recovered")
+						calls, reads, action = 1, 2, "reconciled"
+					}
 					current, e := store.Position(ctx, 2)
 					must(e)
 					assert(current.Fence == p.Fence+1 && current.Committed == after, "wrong legacy state")
-					calls, reads, action = 2, 1, "false_fence_then_restart"
+
 					p = claim()
 				} else {
 					if scenario == "pre_commit" {

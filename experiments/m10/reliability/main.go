@@ -56,7 +56,7 @@ func main() {
 		outage()
 	case "scale":
 		scale()
-	case "likes", "continuous":
+	case "production", "likes", "continuous":
 		likesBench()
 	case "kafka":
 		kafkaBench()

@@ -23,7 +23,7 @@ if sys.argv[1]=='up':
         s=s.replace(old,new)
     (state/'lab.yaml').write_text(s)
     run(*cmd,'up','-d','--wait','--wait-timeout','120','postgres','redis','kafka')
-    for topic in ['video','cleanup','inbox','dead','replay']:
+    for topic in ['video','cleanup','inbox','dead','replay','frametide.video.public','frametide.comment.deleted','frametide.watch.v1']:
         run(*cmd,'exec','-T','kafka','/opt/kafka/bin/kafka-topics.sh','--bootstrap-server','kafka:29092','--topic',topic,'--create','--partitions','3','--replication-factor','1')
     print('ready')
 elif sys.argv[1]=='down':

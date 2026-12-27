@@ -138,3 +138,5 @@ unset token payload password
 - 暂用这里的接口说明和可执行 curl 脚本维护调用约定。前端开始依赖生成客户端或多人并行修改契约时再引入 OpenAPI 和 Swagger UI。
 
 M10 已启用[限流与过载保护](docs/protection.md)。先更新两个点赞 Worker，再切换 API。新增点赞事件要求对应分区存在新鲜反馈。
+
+[M10.2 异步可靠性](docs/m102.md) 使用 000011 迁移。旧版本升级前请查看进程切换顺序和人工重放说明。
