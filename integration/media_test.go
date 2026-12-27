@@ -90,6 +90,7 @@ func TestUploadLifecycle(t *testing.T) {
 	migrate("000011_delivery.up")
 	migrate("000011_delivery.down")
 	migrate("000011_delivery.up")
+	migrate("000012_trace.up")
 	migrate("000008_watch.up")
 	migrate("000009_comments.up")
 	must(db.Exec("INSERT INTO users(id,username,password_hash,created_at) VALUES (1,'demo','unused',?)", time.Now()).Error)
@@ -218,6 +219,7 @@ func TestUploadLifecycle(t *testing.T) {
 	}
 	migrate("000009_comments.down")
 	migrate("000008_watch.down")
+	migrate("000012_trace.down")
 	migrate("000011_delivery.down")
 	migrate("000007_following.down")
 	migrate("000006_interactions.down")

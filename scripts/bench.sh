@@ -25,6 +25,7 @@ up)
  if [ "$(psql_bench -Atc "SELECT to_regclass('users') IS NULL")" = t ]; then
    for file in db/migrations/*.up.sql; do psql_bench < "$file"; done
  fi
+ if [ "$(psql_bench -Atc "SELECT count(*) FROM information_schema.columns WHERE table_name='outbox_events' AND column_name='trace_parent'")" = 0 ]; then psql_bench < db/migrations/000012_trace.up.sql; fi
  for topic in frametide.media.jobs frametide.video.public frametide.comment.deleted frametide.watch.v1; do
  compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --topic "$topic" --create --if-not-exists --partitions 3 --replication-factor 1
  done;;

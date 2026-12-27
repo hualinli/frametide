@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"frametide/internal/platform/tracing"
+	"go.opentelemetry.io/otel/trace"
 	"strconv"
 	"time"
 
@@ -29,6 +31,7 @@ func Record(topic string, e outbox.Event) (*kgo.Record, error) {
 }
 func (p Publisher) Publish(ctx context.Context, events []outbox.Event) outbox.Result {
 	var result outbox.Result
+	var spans []trace.Span
 	var records []*kgo.Record
 	source := make(map[*kgo.Record]outbox.Event)
 	fail := func(e outbox.Event, reason string, dead bool) {
@@ -40,6 +43,11 @@ func (p Publisher) Publish(ctx context.Context, events []outbox.Event) outbox.Re
 		if err != nil {
 			fail(e, "invalid_envelope", true)
 			continue
+		}
+		if e.TraceParent != "" {
+			parent, span := tracing.Start(tracing.Parent(ctx, e.TraceParent), "outbox.publish")
+			spans = append(spans, span)
+			rec.Headers = append(rec.Headers, kgo.RecordHeader{Key: "traceparent", Value: []byte(tracing.Header(parent))})
 		}
 		records = append(records, rec)
 		source[rec] = e
@@ -59,6 +67,9 @@ func (p Publisher) Publish(ctx context.Context, events []outbox.Event) outbox.Re
 			transient = append(transient, e)
 			result.Unavailable = r.Err
 		}
+	}
+	for _, span := range spans {
+		span.End()
 	}
 	if len(result.Ack) > 0 {
 		for _, e := range transient {

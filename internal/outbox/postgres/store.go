@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"frametide/internal/platform/tracing"
 	"gorm.io/gorm"
 	"time"
 
@@ -15,8 +16,8 @@ func New(db *gorm.DB) *Store { return &Store{db} }
 
 // The caller supplies its existing transaction, including any business writes.
 func Append(ctx context.Context, tx *gorm.DB, e outbox.Event) error {
-	return tx.WithContext(ctx).Exec(`INSERT INTO outbox_events(id,event_type,aggregate_id,schema_version,payload,created_at,attempts,next_attempt_at)
- VALUES(?,?,?,?,?::jsonb,?,0,?)`, e.ID, e.EventType, e.AggregateID, e.SchemaVersion, string(e.Payload), e.CreatedAt, time.Now().UTC()).Error
+	return tx.WithContext(ctx).Exec(`INSERT INTO outbox_events(id,event_type,aggregate_id,schema_version,payload,created_at,attempts,next_attempt_at,trace_parent)
+ VALUES(?,?,?,?,?::jsonb,?,0,?,NULLIF(?,''))`, e.ID, e.EventType, e.AggregateID, e.SchemaVersion, string(e.Payload), e.CreatedAt, time.Now().UTC(), tracing.Header(ctx)).Error
 }
 func (s *Store) Pending(ctx context.Context, limit int) ([]outbox.Event, error) {
 	var events []outbox.Event

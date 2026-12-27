@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"frametide/internal/counter"
+	"frametide/internal/platform/tracing"
 	"log/slog"
 	"time"
 )
@@ -113,6 +114,8 @@ func (b *partition) step(ctx context.Context, w Worker) (int, error) {
 		b.batch = events
 		b.phase = applying
 	case applying:
+		ctx, span := tracing.Start(ctx, "likes.apply")
+		defer span.End()
 		snapshots, err := w.DB.Apply(ctx, b.p, b.batch)
 		if err != nil {
 			b.phase = reconciling

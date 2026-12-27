@@ -8,6 +8,7 @@ import (
 )
 
 type Event struct {
+	TraceParent   string          `json:"-"`
 	Attempts      int             `json:"-"`
 	ID            int64           `json:"event_id,string"`
 	EventType     string          `json:"event_type"`

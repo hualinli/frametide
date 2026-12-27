@@ -41,6 +41,9 @@ func migrateFeed(t *testing.T, db *gorm.DB) {
 	delivery, readErr := os.ReadFile("../db/migrations/000011_delivery.up.sql")
 	ok(t, readErr)
 	ok(t, db.Exec(string(delivery)).Error)
+	tr, readErr := os.ReadFile("../db/migrations/000012_trace.up.sql")
+	ok(t, readErr)
+	ok(t, db.Exec(string(tr)).Error)
 }
 func TestFollowing(t *testing.T) {
 	db := interactionDB(t)

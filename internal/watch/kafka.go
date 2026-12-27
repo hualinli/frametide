@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"frametide/internal/delivery"
+	"frametide/internal/platform/tracing"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/trace"
 	"log/slog"
 	"time"
 
@@ -27,7 +30,11 @@ func (k Kafka) Publish(ctx context.Context, events []Event) error {
 		if e != nil {
 			return e
 		}
-		records = append(records, &kgo.Record{Topic: Topic, Key: []byte(event.SessionID.String()), Value: data})
+		record := &kgo.Record{Topic: Topic, Key: []byte(event.SessionID.String()), Value: data}
+		if h := tracing.Header(ctx); h != "" {
+			record.Headers = []kgo.RecordHeader{{Key: "traceparent", Value: []byte(h)}}
+		}
+		records = append(records, record)
 	}
 	return k.Client.ProduceSync(ctx, records...).FirstErr()
 }
@@ -95,7 +102,20 @@ func (k Kafka) Run(ctx context.Context, store Projection) error {
 		// transaction safely because Apply compares session sequence numbers.
 		for delay := 100 * time.Millisecond; ctx.Err() == nil; delay = min(delay*2, 5*time.Second) {
 			work, cancel := context.WithTimeout(ctx, 10*time.Second)
-			err := k.project(work, store, events, valid)
+			var links []trace.Link
+			for _, r := range valid {
+				for _, h := range r.Headers {
+					if h.Key == "traceparent" {
+						sc := trace.SpanContextFromContext(tracing.Parent(work, string(h.Value)))
+						if sc.IsValid() {
+							links = append(links, trace.Link{SpanContext: sc})
+						}
+					}
+				}
+			}
+			spanCtx, span := otel.Tracer("frametide").Start(work, "watch.project", trace.WithLinks(links...))
+			err := k.project(spanCtx, store, events, valid)
+			span.End()
 			cancel()
 			if err == nil {
 				break

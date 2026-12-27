@@ -42,7 +42,7 @@ func New(addr string, users *user.Service, sessions *auth.Sessions, metrics *mon
 		middleware.RequestID(),
 		middleware.AccessLog(logger),
 		middleware.ObserveHTTP(metrics),
-		middleware.Recovery(logger),
+		middleware.Trace, middleware.Recovery(logger),
 	)
 	if guard != nil {
 		h.Use(guard.Enter)

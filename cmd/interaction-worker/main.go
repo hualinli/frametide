@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"frametide/internal/platform/tracing"
 	"log/slog"
 	"os"
 	"os/signal"
@@ -12,6 +13,12 @@ import (
 )
 
 func main() {
+	stopTrace, err := tracing.Setup("interaction-worker")
+	if err != nil {
+		slog.Error("trace setup failed", "error", err)
+		os.Exit(1)
+	}
+	defer stopTrace()
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	target := flag.String("target", "video", "video or comment")

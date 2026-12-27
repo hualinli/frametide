@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"errors"
+	"frametide/internal/platform/tracing"
 	"log/slog"
 	"time"
 
@@ -45,7 +46,15 @@ func (c Consumer) process(ctx context.Context, k partition, rows []*kgo.Record, 
 		}
 		err := work.Err()
 		if err == nil {
-			err = c.Handle(work, r.Value)
+			parent := work
+			for _, h := range r.Headers {
+				if h.Key == "traceparent" {
+					parent = tracing.Parent(work, string(h.Value))
+				}
+			}
+			spanctx, span := tracing.Start(parent, "kafka.consume "+r.Topic)
+			err = c.Handle(spanctx, r.Value)
+			span.End()
 		}
 		if reason := delivery.Reason(err, n); reason != "" {
 			err = c.Archive.Save(work, c.Group, r, reason, n)
