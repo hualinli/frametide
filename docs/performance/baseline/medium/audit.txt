@@ -1,0 +1,35 @@
+BEGIN
+SELECT 5719448
+SELECT 100000
+SELECT 500002
+SELECT 2004981
+ metric | mismatched_rows
+--------+-----------------
+(0 rows)
+
+ROLLBACK
+ qualified | video_views | minute_views | matches
+-----------+-------------+--------------+---------
+  10063937 |    10063937 |     10063937 | t
+(1 row)
+
+ broken_history
+----------------
+              0
+(1 row)
+
+ broken_bindings
+-----------------
+               0
+(1 row)
+
+ outbox | kafka_dead | outbox_dead
+--------+------------+-------------
+      0 |          0 |           0
+(1 row)
+
+ author_rank | fans
+-------------+-------
+           0 | 90000
+          80 |   499
+(2 rows)

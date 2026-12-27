@@ -1,0 +1,3 @@
+route,seconds,ok,rejected,failed,dropped,wait99_ms,service99_ms,p50_ms,p95_ms,p99_ms
+total,10,2400,0,0,0,0.502,9.379,3.929,5.218,9.596
+following,10,2400,0,0,0,0.502,9.379,3.929,5.218,9.596

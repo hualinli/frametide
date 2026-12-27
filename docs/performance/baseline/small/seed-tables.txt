@@ -1,0 +1,29 @@
+       relname       | n_live_tup |   bytes   | indexes
+---------------------+------------+-----------+----------
+ watch_sessions      |    1000000 | 179929088 | 38166528
+ comments            |     200000 |  70238208 | 39649280
+ video_likes         |     500000 |  63275008 | 37027840
+ media_assets        |     100000 |  57122816 | 31703040
+ watch_history       |     300000 |  46292992 | 20922368
+ follows             |     200000 |  38887424 | 28106752
+ comment_likes       |     300000 |  28164096 | 12206080
+ videos              |      50000 |  20987904 | 12394496
+ comment_counts      |     181482 |  19685376 |  7766016
+ follower_counts     |     152374 |  16318464 |  6307840
+ reply_counts        |     147602 |  15974400 |  6275072
+ video_favorites     |     100000 |  12550144 |  7299072
+ watch_minutes       |      71811 |  11919360 |  4038656
+ favorite_counts     |      58232 |   6266880 |  2424832
+ video_like_counts   |      50000 |   3923968 |  1286144
+ video_view_counts   |      40000 |   3031040 |  1220608
+ users               |      10000 |   2408448 |   786432
+ profiles            |      10000 |    974848 |   245760
+ user_counts         |      10000 |    876544 |   245760
+ kafka_dead_letters  |          0 |     32768 |    24576
+ like_progress       |         32 |     32768 |    16384
+ outbox_events       |          0 |     24576 |    16384
+ outbox_dead_letters |          0 |     24576 |    16384
+ favorite_folders    |          0 |     24576 |    16384
+ favorite_items      |          0 |     16384 |    16384
+ feed_pull_authors   |          0 |      8192 |     8192
+(26 rows)

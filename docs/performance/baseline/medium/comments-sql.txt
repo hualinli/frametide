@@ -1,0 +1,12 @@
+2235|662.9|331323|3549|3976|SELECT c.*,u.username,p.nickname,p.avatar_id, par.author_id AS parent_author,COALESCE(NULLIF(pp.nickname,$3),p
+1737|110.0|71392|782|0|SELECT "comment_id" FROM "comment_likes" WHERE user_id=$1 AND comment_id IN ($2 /*, ... */)
+2235|75.9|9231|356|0|SELECT COALESCE(sum(n),$2) FROM comment_counts WHERE target=$1
+2235|24.0|8940|0|0|SELECT author_id,status,visibility,moderation FROM videos WHERE id=$1
+466|15.1|0|0|0|SELECT * FROM "outbox_events" WHERE event_type=$1 AND next_attempt_at<=$2 ORDER BY next_attempt_at,id LIMIT $3
+472|13.6|1023|393|0|SELECT "comment_id" FROM "comment_likes" WHERE user_id=$1 AND comment_id IN ($2)
+2235|10.2|0|0|0|begin isolation level repeatable read read only
+1|5.7|1968|0|0|select count(*) from users where username like $1
+2243|0.6|0|0|0|commit
+4|0.1|4|0|0|SELECT * FROM "like_progress" WHERE target_type=$1
+1|0.0|0|0|0|select pg_stat_statements_reset()
+2|0.0|6|0|0|SELECT count(*),min(created_at),count(*) filter(where attempts>$1), (select count(*) from (select $2 from kafk

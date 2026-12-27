@@ -1,0 +1,20 @@
+[
+  {
+    "root": "POST /api/v1/videos/:id/publish",
+    "services": [
+      "frametide-api",
+      "frametide-feed-worker",
+      "frametide-relay"
+    ],
+    "ms": 31
+  },
+  {
+    "root": "PATCH /api/v1/videos/:id/visibility",
+    "services": [
+      "frametide-api",
+      "frametide-feed-worker",
+      "frametide-relay"
+    ],
+    "ms": 82
+  }
+]

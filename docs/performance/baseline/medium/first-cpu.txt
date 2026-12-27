@@ -1,0 +1,23 @@
+File: api
+Type: cpu
+Time: 2026-12-27 15:14:20 CST
+Duration: 15.12s, Total samples = 10.96s (72.46%)
+Showing nodes accounting for 9.06s, 82.66% of 10.96s total
+Dropped 480 nodes (cum <= 0.05s)
+Showing top 15 nodes out of 415
+      flat  flat%   sum%        cum   cum%
+     4.33s 39.51% 39.51%      4.33s 39.51%  syscall.rawsyscalln
+     1.28s 11.68% 51.19%      1.28s 11.68%  golang.org/x/crypto/argon2.blamkaGeneric
+     1.14s 10.40% 61.59%      2.42s 22.08%  golang.org/x/crypto/argon2.processBlockGeneric
+     0.46s  4.20% 65.78%      0.46s  4.20%  runtime.kevent
+     0.30s  2.74% 68.52%      0.88s  8.03%  crypto/internal/fips140/pbkdf2.Key[go.shape.interface { BlockSize int; Reset; Size int; Sum []uint8; Write  }]
+     0.29s  2.65% 71.17%      0.29s  2.65%  runtime.pthread_cond_signal
+     0.28s  2.55% 73.72%      0.28s  2.55%  runtime.madvise
+     0.27s  2.46% 76.19%      0.27s  2.46%  syscall.RawSyscall
+     0.16s  1.46% 77.65%      0.16s  1.46%  crypto/internal/fips140/sha256.blockSHA2
+     0.12s  1.09% 78.74%      0.30s  2.74%  crypto/internal/fips140/sha256.(*Digest).Write
+     0.10s  0.91% 79.65%      0.35s  3.19%  crypto/internal/fips140/sha256.(*Digest).checkSum
+     0.10s  0.91% 80.57%      0.10s  0.91%  runtime.pthread_cond_wait
+     0.09s  0.82% 81.39%      0.09s  0.82%  runtime.usleep
+     0.08s  0.73% 82.12%      0.17s  1.55%  runtime.scanObjectsSmall
+     0.06s  0.55% 82.66%      0.42s  3.83%  crypto/internal/fips140/sha256.(*Digest).Sum

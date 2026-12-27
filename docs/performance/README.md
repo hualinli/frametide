@@ -63,3 +63,5 @@ bench-media 使用项目固定的 FFmpeg 镜像生成无声 MP4 和 JPEG，为�
 bench-report 汇总 profile 脚本的 CSV 与 Prometheus 采样。CPU 是 API 进程区间累计秒数；SQL 和 Redis 为 API 进程观测的查询与客户端命令数，Pipeline 按一次计，除以已发送的操作数。样本包含预建会话的时间段，内存数值为采样峰值。最老消息指标由 API 每 5 秒采样，不能代替落库 P99。热路径 SQL 只截取规范化语句前缀。原始数据与 CPU Profile 存放在被忽略的 .bench 目录。
 
 使用 `MIDPOINT=1 IP_FACTOR=20 make bench-profile SCALE=medium` 单独补测 750 档。压测阶段不要修改正在执行的脚本。bench-verify 须在消费者排空后执行，除关系计数外，检查观看会话、分钟统计和作品播放总数，历史引用、作品与素材归属、Outbox 与死信。新增作品及互动会使数据卷发生变化；同一数据卷重跑时记录缓存状态与运行顺序。
+
+[首轮实测与限制](baseline/README.md)
