@@ -49,3 +49,17 @@ IP_FACTOR=20 make bench-profile SCALE=medium
 运行前先 up、首次 seed。bench-profile 启动八个 Go 进程并保存 .bench/规模/results 数据，结束后停止进程。默认 IP_FACTOR=1，容量探索用 20，只放大同一出口的 IP、播放上报 IP、登录和注册 IP 规则，服务端 FT_IP_RATE_FACTOR 允许 1–100。认证、用户、账号、连接池和分区保护始终保留。禁止将测试口令用于其他环境。主机需开放本地 28080、29091、6060。API 预计约 1% 的入口采样，TRACE_RATIO 可改，Tempo 查询端口 23200。非压测启动未配置 FT_TRACE_ENDPOINT 时不导出。000012 为 Outbox 增加可空 trace_parent，升级时先迁移。
 
 固定模型按随机打乱的 100 操作区块发送。每批登录、申请后取消各占 1%，注册与真实发布走单独的媒体测试。Play 请求只签名，不下载历史占位对象。watch 发送单条合规累计快照，使用独立会话。已授权用户从 40% 活跃账号池按层抽样，用实际 Session 组件提前建会话。每次最多 256 个在途操作；total 的延迟为成功操作计划到达至完成，wait99 是调度延迟，service99 是客户端发出至完成。上传申请含取消耗时。429 和 503 单列，其他失败和未发出单列。行为模式的 qps 参数表示虚拟用户数，逐页读取真实 Feed 和游标并进行播放授权、思考等待和互动，使用简化观看分布。只在隔离环境执行，临时口令和令牌不进入报告。
+
+## 补测和报告
+
+```sh
+make bench-media SCALE=medium
+make bench-extra SCALE=medium
+make bench-report SCALE=medium
+```
+
+bench-media 使用项目固定的 FFmpeg 镜像生成无声 MP4 和 JPEG，为排名前 100 的测试作品实际写入 RustFS，不覆盖已有对象。bench-extra 使用正式 API 逐一申请播放授权，读取 1024 字节 Range，测量点赞发起至关系可见的延迟（轮询间隔 10 ms），再观察普通作者和头部作者实际上传、发布至关注流可见的时间。包含请求耗时和轮询误差。最后用相同序列复测评论，并在默认入口额度下测 500 次/秒的混合流量。默认只针对本机，切勿用日常或生产凭证。
+
+bench-report 汇总 profile 脚本的 CSV 与 Prometheus 采样。CPU 是 API 进程区间累计秒数；SQL 和 Redis 为 API 进程观测的查询与客户端命令数，Pipeline 按一次计，除以已发送的操作数。样本包含预建会话的时间段，内存数值为采样峰值。最老消息指标由 API 每 5 秒采样，不能代替落库 P99。热路径 SQL 只截取规范化语句前缀。原始数据与 CPU Profile 存放在被忽略的 .bench 目录。
+
+使用 `MIDPOINT=1 IP_FACTOR=20 make bench-profile SCALE=medium` 单独补测 750 档。压测阶段不要修改正在执行的脚本。bench-verify 须在消费者排空后执行，除关系计数外，检查观看会话、分钟统计和作品播放总数，历史引用、作品与素材归属、Outbox 与死信。新增作品及互动会使数据卷发生变化；同一数据卷重跑时记录缓存状态与运行顺序。

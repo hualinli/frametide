@@ -62,6 +62,12 @@ func main() {
 		panic("missing action")
 	}
 	switch os.Args[1] {
+	case "probe":
+		probe()
+	case "media":
+		materialize()
+	case "ranges":
+		ranges()
 	case "run":
 		load()
 	case "seed":

@@ -103,3 +103,15 @@ bench-run:
 	@SCALE=$(SCALE) bash scripts/bench.sh run $(ARGS)
 bench-profile:
 	@SCALE=$(SCALE) bash scripts/bench.sh suite scripts/bench-profile.sh
+
+.PHONY: bench-report
+bench-report:
+	@python3 scripts/bench-report.py ".bench/$(SCALE)/results"
+
+.PHONY: bench-media
+bench-media:
+	@SCALE=$(SCALE) bash scripts/bench.sh media
+
+.PHONY: bench-extra
+bench-extra:
+	@SCALE=$(SCALE) bash scripts/bench.sh suite scripts/bench-extra.sh

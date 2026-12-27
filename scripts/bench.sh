@@ -29,12 +29,13 @@ up)
  for topic in frametide.media.jobs frametide.video.public frametide.comment.deleted frametide.watch.v1; do
  compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --topic "$topic" --create --if-not-exists --partitions 3 --replication-factor 1
  done;;
+media) source scripts/bench-media.sh;;
 stack|run|suite) source scripts/bench-stack.sh;;
 down) compose down;;
 seed) go run ./cmd/bench seed "$@"
  psql_bench -v repair=1 < scripts/check-counts.sql
  psql_bench -c 'ANALYZE';;
-verify) psql_bench < scripts/check-counts.sql;;
+verify) psql_bench < scripts/check-counts.sql; psql_bench < scripts/bench-verify.sql;;
 inspect) psql_bench -c 'SELECT relname,n_live_tup,pg_total_relation_size(relid) bytes,pg_indexes_size(relid) indexes FROM pg_stat_user_tables ORDER BY bytes DESC';;
 *) echo "unknown action"; exit 2;;
 esac

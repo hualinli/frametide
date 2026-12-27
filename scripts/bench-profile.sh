@@ -22,7 +22,13 @@ stage(){
  sql "SELECT calls,round(total_exec_time::numeric,1),shared_blks_hit,shared_blks_read,wal_bytes,left(regexp_replace(query,'[[:space:]]+',' ','g'),110) FROM pg_stat_statements WHERE dbid=(select oid from pg_database where datname=current_database()) ORDER BY total_exec_time DESC LIMIT 12" >"$results/$name.sql"
  grep '^total,' "$results/$name.csv"
 }
-if [ "$BENCH_SCALE" = small ];then
+if [ "${MIDPOINT:-0}" = 1 ];then
+ stage midpoint_warm --qps 500 --seconds 15
+ stage mix750 --qps 750 --seconds 60
+ sleep 8
+ metrics > "$results/midpoint.metrics"
+ exit
+elif [ "$BENCH_SCALE" = small ];then
  stage warm --qps 250 --seconds 10
  stage mix250 --qps 250 --seconds 20
  stage mix500 --qps 500 --seconds 20

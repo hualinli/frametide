@@ -17,3 +17,11 @@ func TestMix(t *testing.T) {
 		t.Fatal(counts)
 	}
 }
+
+func TestRankBounds(t *testing.T) {
+	for _, n := range []int{10000, 100000} {
+		if id((4*n-1)*4) >= id(n*20) {
+			t.Fatal("missing comment target")
+		}
+	}
+}
