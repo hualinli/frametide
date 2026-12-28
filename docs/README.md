@@ -70,3 +70,5 @@ Go 短视频后端设计文档 · 2026-12-21 · 开发中
 - [M10.2 异步投递与恢复](m102.md)
 
 - [M10.3 系统压测方案与基线](performance/README.md)
+
+- [后端学习笔记：性能定位、B+Tree 与关注流 SQL](learning/README.md)
