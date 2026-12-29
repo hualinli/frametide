@@ -1,0 +1,12 @@
+7199|1034.6|683970|241|25782|SELECT v.id AS video_id, f.user_id IS NOT NULL AS saved,i.folder_id,c.total AS count FROM videos v LEFT JOIN (
+3599|924.4|1064899|105|202444|SELECT v.*, u.username, COALESCE(vc.views,0) AS views, COALESCE((SELECT sum(n) FROM comment_counts WHERE targe
+2174|837.6|983307|1122|0|SELECT x.first_public_at AS at,x.id FROM follows f CROSS JOIN LATERAL (SELECT first_public_at,id FROM videos W
+3600|773.2|878400|0|19152|SELECT v.*, u.username, COALESCE(vc.views,0) AS views, COALESCE((SELECT sum(n) FROM comment_counts WHERE targe
+7199|648.8|832998|0|0|SELECT u.id,u.username,p.nickname,p.bio,p.avatar_id FROM users AS u LEFT JOIN profiles p ON p.user_id=u.id WHE
+2399|538.4|361665|2996|150062|SELECT c.*,u.username,p.nickname,p.avatar_id, par.author_id AS parent_author,COALESCE(NULLIF(pp.nickname,''),p
+7199|452.6|424345|307|0|SELECT "follower_id" FROM "follows" WHERE followee_id=$1 AND follower_id IN ($2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$
+1988|444.8|46466|1423|20064808|INSERT INTO "video_likes" ("user_id","video_id","created_at") VALUES ($1,$2,$3) ON CONFLICT ("user_id","video_
+3599|406.2|275833|128|0|SELECT * FROM "media_assets" WHERE id IN ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$
+1133|372.4|23676|1292|8871017|UPDATE comments c SET likes=c.likes+x.d FROM (VALUES ($1::bigint,$2::bigint)) x(id,d) WHERE c.id=x.id
+1200|320.6|13674|1268|33842|SELECT u.id, COALESCE(c.following,0) AS following, COALESCE((SELECT sum(n) FROM follower_counts WHERE target=u
+7500|296.0|60082|919|0|SELECT v.id,m.duration_ms AS duration FROM videos v JOIN media_assets m ON m.id=v.source_media_id AND m.owner_

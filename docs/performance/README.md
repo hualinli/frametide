@@ -69,3 +69,5 @@ bench-report 汇总 profile 脚本的 CSV 与 Prometheus 采样。CPU 是 API �
 ## Feed 读取简化
 
 [四组原型与决策](../../experiments/feed-read/README.md)使用 7ab41aa 的 Medium 副本，比较分片、卡片读取、关注候选与冷启动。原型吞吐仅覆盖 SQL 和驱动，业务压测另计。
+
+[Feed 两查询 Medium 复测](feed-read/README.md)记录 7ab41aa 与 764c7e7 的分档结果、SQL 成本及停写核验。

@@ -1,0 +1,12 @@
+10282|9122.7|1952355|169|0|SELECT v.id AS video_id, p.nickname, p.avatar_id, f.user_id IS NOT NULL AS saved, COALESCE((SELECT sum(n) FROM
+5140|6650.5|1528880|53|1457052|SELECT v.*, u.username, COALESCE(vc.views,$1) AS views, COALESCE((SELECT sum(n) FROM comment_counts WHERE targ
+5142|6592.3|1254654|0|58924|SELECT v.*, u.username, COALESCE(vc.views,$2) AS views, COALESCE((SELECT sum(n) FROM comment_counts WHERE targ
+2647|4644.9|946009|670|0|SELECT x.first_public_at AS at,x.id FROM follows f CROSS JOIN LATERAL (SELECT first_public_at,id FROM videos W
+3430|3348.0|512450|1856|53251|SELECT c.*,u.username,p.nickname,p.avatar_id, par.author_id AS parent_author,COALESCE(NULLIF(pp.nickname,''),p
+10282|2678.0|606576|223|0|SELECT "follower_id" FROM "follows" WHERE followee_id=$1 AND follower_id IN ($2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$
+2493|2588.5|415911|21|0|SELECT x.first_public_at AS at,x.id FROM follows f JOIN feed_pull_authors h ON h.author_id=f.followee_id CROSS
+5140|2069.5|393714|110|0|SELECT * FROM "media_assets" WHERE id IN ($1 /*, ... */) LIMIT $2
+2400|1391.7|29590|1218|0|SELECT u.id, COALESCE(c.following,0) AS following, COALESCE((SELECT sum(n) FROM follower_counts WHERE target=u
+15000|1194.8|121087|957|0|SELECT v.id,m.duration_ms AS duration FROM videos v JOIN media_assets m ON m.id=v.source_media_id AND m.owner_
+10282|1154.9|34193|690|0|SELECT "video_id" FROM "video_likes" WHERE user_id=$1 AND video_id IN ($2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+1199|956.8|64461|1154|9959162|INSERT INTO comments(id,author_id,video_id,request_id,root_id,parent_id,body,created_at,likes) VALUES($1,$2,$3

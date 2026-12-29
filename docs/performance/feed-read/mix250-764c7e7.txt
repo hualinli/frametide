@@ -1,0 +1,12 @@
+3600|837.2|679436|131|0|SELECT v.id AS video_id, p.nickname, p.avatar_id, f.user_id IS NOT NULL AS saved, COALESCE((SELECT sum(n) FROM
+1800|511.6|532843|71|54883|SELECT v.*, u.username, COALESCE(vc.views,$1) AS views, COALESCE((SELECT sum(n) FROM comment_counts WHERE targ
+1091|505.4|514318|475|0|SELECT x.first_public_at AS at,x.id FROM follows f CROSS JOIN LATERAL (SELECT first_public_at,id FROM videos W
+1800|478.7|439200|0|19272|SELECT v.*, u.username, COALESCE(vc.views,$2) AS views, COALESCE((SELECT sum(n) FROM comment_counts WHERE targ
+1200|274.5|181523|991|25977|SELECT c.*,u.username,p.nickname,p.avatar_id, par.author_id AS parent_author,COALESCE(NULLIF(pp.nickname,''),p
+3600|274.4|212187|310|0|SELECT "follower_id" FROM "follows" WHERE followee_id=$1 AND follower_id IN ($2 /*, ... */)
+1800|202.9|137822|116|0|SELECT * FROM "media_assets" WHERE id IN ($1 /*, ... */) LIMIT $2
+709|144.5|117018|0|0|SELECT x.first_public_at AS at,x.id FROM follows f JOIN feed_pull_authors h ON h.author_id=f.followee_id CROSS
+3750|118.9|30156|366|0|SELECT v.id,m.duration_ms AS duration FROM videos v JOIN media_assets m ON m.id=v.source_media_id AND m.owner_
+365|117.4|167520|128|0|SELECT v.first_public_at AS at,v.id FROM follows f JOIN videos v ON f.followee_id=v.author_id WHERE f.follower
+600|103.9|7466|452|0|SELECT u.id, COALESCE(c.following,$2) AS following, COALESCE((SELECT sum(n) FROM follower_counts WHERE target=
+1800|100.1|36000|0|0|SELECT * FROM "media_assets" WHERE id IN ($1 /*, ... */) LIMIT $2
