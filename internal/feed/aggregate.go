@@ -3,7 +3,6 @@ package feed
 import (
 	"context"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"frametide/internal/interaction"
@@ -15,14 +14,15 @@ import (
 type Videos interface {
 	List(context.Context, int64, video.Filter) ([]video.Item, error)
 }
-type Interactions interface {
-	Batch(context.Context, int64, []int64) ([]interaction.Summary, error)
+type Likes interface {
+	ReadLikes(context.Context, int64, []int64) (interaction.LikeBatch, error)
 }
 type Aggregator struct {
-	Following    *Reader
-	Videos       Videos
-	People       *social.Service
-	Interactions Interactions
+	Following *Reader
+	Videos    Videos
+	People    *social.Service
+	Extras    ExtraReader
+	Likes     Likes
 }
 type Card struct {
 	Video        video.Item
@@ -79,18 +79,11 @@ func (a Aggregator) Page(ctx context.Context, user int64, following bool, cur Po
 	// convert an unavailable personalized field to a negative answer.
 	extra, cancel := context.WithTimeout(ctx, 1200*time.Millisecond)
 	defer cancel()
-	var profiles []social.User
+	var extras map[int64]Extra
 	var relations map[int64]social.Relationship
-	var stats []interaction.Summary
+	var likes interaction.LikeBatch
+	var likesOK bool
 	var g errgroup.Group
-	g.SetLimit(3)
-	g.Go(func() error {
-		users, e := a.People.Store.Users(extra, authors)
-		if e == nil {
-			profiles = users
-		}
-		return e
-	})
 	g.Go(func() error {
 		r, e := a.People.Relations(extra, user, authors)
 		if e == nil {
@@ -99,10 +92,23 @@ func (a Aggregator) Page(ctx context.Context, user int64, following bool, cur Po
 		return e
 	})
 	g.Go(func() error {
-		rows, e := a.Interactions.Batch(extra, user, ids)
-		if e == nil {
-			stats = rows
+		rows, e := a.Extras.Extras(extra, user, ids)
+		if e != nil {
+			return e
 		}
+		extras = rows
+		// A card may have become private since the core query.
+		visible := make([]int64, 0, len(ids))
+		for _, id := range ids {
+			if _, ok := rows[id]; ok {
+				visible = append(visible, id)
+			}
+		}
+		if len(visible) == 0 {
+			return nil
+		}
+		likes, e = a.Likes.ReadLikes(extra, user, visible)
+		likesOK = e == nil
 		return e
 	})
 	if e := g.Wait(); e != nil {
@@ -111,17 +117,17 @@ func (a Aggregator) Page(ctx context.Context, user int64, following bool, cur Po
 	if err := ctx.Err(); err != nil {
 		return nil, next, err
 	}
-	people := map[int64]*social.User{}
-	for i, u := range profiles {
-		people[u.ID] = &profiles[i]
-	}
-	interactions := map[string]*interaction.Summary{}
-	for i, r := range stats {
-		interactions[r.ID] = &stats[i]
-	}
+
 	cards := make([]Card, len(videos))
 	for i, v := range videos {
-		cards[i] = Card{Video: v, Author: people[v.AuthorID], Interaction: interactions[strconv.FormatInt(v.ID, 10)]}
+		cards[i].Video = v
+		if x, ok := extras[v.ID]; ok {
+			cards[i].Author = &social.User{ID: v.AuthorID, Username: v.Username, Nickname: x.Nickname, AvatarID: x.AvatarID}
+			if likesOK {
+				summary := likes.Summary(v.ID, x.Favorite)
+				cards[i].Interaction = &summary
+			}
+		}
 		if r, ok := relations[v.AuthorID]; ok {
 			cards[i].Relationship = &r
 		}

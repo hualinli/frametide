@@ -50,21 +50,38 @@ func (s Service) Batch(ctx context.Context, actor int64, ids []int64) ([]Summary
 	if len(allowed) == 0 {
 		return out, nil
 	}
-	flags, err := s.Likes.States(ctx, actor, allowed)
-	if err != nil {
-		return nil, err
-	}
-	counts, err := s.Counts.Counts(ctx, allowed)
+	likes, err := s.ReadLikes(ctx, actor, allowed)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range allowed {
-		info := saved[id]
-		folders := info.Folders
-		if folders == nil {
-			folders = []string{}
-		}
-		out = append(out, Summary{ID: strconv.FormatInt(id, 10), Liked: flags[id], Saved: info.Saved, Folders: folders, Likes: counts[id], Favorites: info.Count})
+		out = append(out, likes.Summary(id, saved[id]))
 	}
 	return out, nil
+}
+
+// LikeBatch joins the two like projections after a caller has checked visibility.
+type LikeBatch struct {
+	Liked  map[int64]bool
+	Counts map[int64]int64
+}
+
+func (s Service) ReadLikes(ctx context.Context, actor int64, visible []int64) (LikeBatch, error) {
+	flags, err := s.Likes.States(ctx, actor, visible)
+	if err != nil {
+		return LikeBatch{}, err
+	}
+	counts, err := s.Counts.Counts(ctx, visible)
+	if err != nil {
+		return LikeBatch{}, err
+	}
+	return LikeBatch{Liked: flags, Counts: counts}, nil
+}
+
+func (b LikeBatch) Summary(id int64, info FavoriteInfo) Summary {
+	folders := info.Folders
+	if folders == nil {
+		folders = []string{}
+	}
+	return Summary{ID: strconv.FormatInt(id, 10), Liked: b.Liked[id], Saved: info.Saved, Folders: folders, Likes: b.Counts[id], Favorites: info.Count}
 }

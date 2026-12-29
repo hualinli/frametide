@@ -208,7 +208,8 @@ func run(lifetime context.Context, worker bool, project string) error {
 		return err
 	}
 	boxes := inbox.Boxes{Client: cache, Config: feedCfg}
-	following := feed.NewReader(feedpg.New(db), boxes, feedCfg)
+	feedStore := feedpg.New(db)
+	following := feed.NewReader(feedStore, boxes, feedCfg)
 	relationships := &social.Service{Store: store, Stats: store, Limit: limit, Inbox: boxes}
 	if enabled {
 		relationships.Cache = followcache.New(cache, store, metrics.Registry)
@@ -272,7 +273,7 @@ func run(lifetime context.Context, worker bool, project string) error {
 		Reader:    interactions, Counts: countcache.Cache{Client: cache, DB: interactions},
 	}
 	httpapi.RegisterInteractions(api, interactive, videos, middleware.RequireSession(sessions, metrics))
-	httpapi.RegisterFeed(api, feed.Aggregator{Following: following, Videos: videos, People: relationships, Interactions: interactive}, middleware.RequireSession(sessions, metrics))
+	httpapi.RegisterFeed(api, feed.Aggregator{Following: following, Videos: videos, People: relationships, Extras: feedStore, Likes: interactive}, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterSocial(api, relationships, social.NewProfiles(store), middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterVideos(api, videos, middleware.RequireSession(sessions, metrics))
 	httpapi.RegisterUploads(api, uploads, jobs, middleware.RequireSession(sessions, metrics))
