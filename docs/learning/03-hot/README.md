@@ -2,6 +2,8 @@
 
 [第二讲](../02-mvcc-joins/README.md)从读请求看 MVCC。这次用两个会话盯住同一条评论，沿着堆页、五棵 B-tree 和 VACUUM 跟踪一次写入。实验使用 PostgreSQL 18.6，结果只代表下面的可控负载。
 
+实验固定使用迁移 000009。[后续迁移](../../../db/migrations/000013_reply_index.up.sql)将楼中楼索引缩至未删除回复。主评论更新少写一棵树，热门索引仍会阻止 likes 更新走 HOT。下文记录改动前的基线。
+
 ## 1. 从一次点击到一次 UPDATE
 
 [点赞 Worker](../../../internal/interaction/postgres/comments.go#L31) 在一批内按 (评论, 用户) 保留最后的目标状态。在同一事务里推进消费进度、按 ID 排序锁定未删除评论，再根据关系表实际发生的变更计算增量。以下将参数展开，省略关系表 SQL 的具体值。

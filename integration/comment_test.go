@@ -72,6 +72,20 @@ func TestDiscussion(t *testing.T) {
 	second, e := svc.Create(ctx, 4, 11, 0, uuid.New(), "other")
 	ok(t, e)
 	ok(t, db.Exec("UPDATE comments SET created_at=?", time.Now().UTC()).Error)
+	for _, ext := range []string{"up", "down", "up"} {
+		ddl, err := os.ReadFile("../db/migrations/000013_reply_index." + ext + ".sql")
+		ok(t, err)
+		ok(t, db.Exec(string(ddl)).Error)
+		index, want := "comments_live_replies", 2
+		if ext == "down" {
+			index, want = "comments_thread", 4
+		}
+		var entries int
+		ok(t, db.Raw("SELECT reltuples::int FROM pg_class WHERE oid=?::regclass", index).Scan(&entries).Error)
+		if entries != want {
+			t.Fatalf("%s indexed %d rows, want %d", index, entries, want)
+		}
+	}
 	queue := state.State{Client: likeRedis(t), Kind: interaction.CommentLikes}
 	projection := ipg.NewComments(db)
 	view := comment.Discussion{DB: store, Likes: interaction.Engine{DB: projection, Online: queue}}
