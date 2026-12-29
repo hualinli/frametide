@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"frametide/internal/apperr"
+	"frametide/internal/counter/cache"
 	"frametide/internal/interaction"
 	"frametide/internal/interaction/postgres"
+	"frametide/internal/interaction/state"
 	"frametide/internal/platform/snowflake"
 	"gorm.io/gorm"
 )
@@ -86,4 +88,44 @@ func TestFavorites(t *testing.T) {
 	ok(t, s.Set(ctx, 2, 11, false, nil))
 	ok(t, s.Set(ctx, 2, 11, false, nil))
 	check(0)
+}
+
+func TestPublicInteractionBatch(t *testing.T) {
+	db := interactionDB(t)
+	ctx := t.Context()
+	store := postgres.New(db)
+	client := likeRedis(t)
+	ids, err := snowflake.New(9)
+	ok(t, err)
+	s := interaction.Service{
+		Reader: store, Counts: cache.Cache{Client: client, DB: store},
+		Likes:     interaction.Likes{DB: store, Online: state.State{Client: client}},
+		Favorites: interaction.Favorites{DB: store, IDs: ids},
+	}
+	a, err := s.Favorites.Folder(ctx, 2, 0, "Go", false)
+	ok(t, err)
+	b, err := s.Favorites.Folder(ctx, 2, 0, "PG", false)
+	ok(t, err)
+	ok(t, s.Favorites.Set(ctx, 2, 11, true, []int64{a, b}))
+	ok(t, db.Exec("UPDATE videos SET visibility='private' WHERE id=13").Error)
+	ok(t, db.Exec("UPDATE videos SET moderation='blocked' WHERE id=14").Error)
+	input := []int64{13, 12, 11, 11, 14, 999}
+	rows, err := s.Batch(ctx, 2, input)
+	ok(t, err)
+	if len(rows) != 2 || rows[0].ID != "12" || rows[0].Saved || rows[0].Folders == nil ||
+		rows[1].ID != "11" || !rows[1].Saved || len(rows[1].Folders) != 2 || rows[1].Favorites != 1 {
+		t.Fatalf("viewer: %+v", rows)
+	}
+	rows, err = s.Batch(ctx, 0, input)
+	ok(t, err)
+	if len(rows) != 2 || rows[1].Saved || len(rows[1].Folders) != 0 || rows[1].Favorites != 1 {
+		t.Fatalf("guest: %+v", rows)
+	}
+	ok(t, db.Exec("UPDATE videos SET status='draft' WHERE id IN (11,12)").Error)
+	// An empty public set must short-circuit before consulting Redis.
+	rows, err = (interaction.Service{Reader: store}).Batch(ctx, 2, input)
+	ok(t, err)
+	if rows == nil || len(rows) != 0 {
+		t.Fatalf("hidden: %+v", rows)
+	}
 }

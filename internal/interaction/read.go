@@ -11,8 +11,8 @@ type FavoriteInfo struct {
 	Count   int64
 }
 type Reader interface {
-	PublicIDs(context.Context, []int64) ([]int64, error)
-	FavoriteInfo(context.Context, int64, []int64) (map[int64]FavoriteInfo, error)
+	// PublicFavorites includes every visible ID, even when no favorite exists.
+	PublicFavorites(context.Context, int64, []int64) (map[int64]FavoriteInfo, error)
 }
 type Counts interface {
 	Counts(context.Context, []int64) (map[int64]int64, error)
@@ -33,9 +33,18 @@ type Summary struct {
 }
 
 func (s Service) Batch(ctx context.Context, actor int64, ids []int64) ([]Summary, error) {
-	allowed, err := s.Reader.PublicIDs(ctx, ids)
+	saved, err := s.Reader.PublicFavorites(ctx, actor, ids)
 	if err != nil {
 		return nil, err
+	}
+	// Preserve request order and fetch personalized data only for visible IDs.
+	allowed := make([]int64, 0, len(saved))
+	seen := make(map[int64]bool, len(saved))
+	for _, id := range ids {
+		if _, ok := saved[id]; ok && !seen[id] {
+			allowed = append(allowed, id)
+			seen[id] = true
+		}
 	}
 	out := make([]Summary, 0, len(allowed))
 	if len(allowed) == 0 {
@@ -46,10 +55,6 @@ func (s Service) Batch(ctx context.Context, actor int64, ids []int64) ([]Summary
 		return nil, err
 	}
 	counts, err := s.Counts.Counts(ctx, allowed)
-	if err != nil {
-		return nil, err
-	}
-	saved, err := s.Reader.FavoriteInfo(ctx, actor, allowed)
 	if err != nil {
 		return nil, err
 	}
