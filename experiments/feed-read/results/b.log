@@ -1,0 +1,655 @@
+1 0
+Limit  (cost=1.15..195.99 rows=21 width=191) (actual rows=21.00 loops=1)
+  Buffers: shared hit=234
+  ->  Nested Loop Left Join  (cost=1.15..2701061.74 rows=291121 width=191) (actual rows=21.00 loops=1)
+        Buffers: shared hit=234
+        ->  Nested Loop  (cost=0.72..101903.33 rows=291121 width=159) (actual rows=21.00 loops=1)
+              Buffers: shared hit=70
+              ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                    Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                    Index Searches: 1
+                    Buffers: shared hit=7
+              ->  Memoize  (cost=0.30..0.35 rows=1 width=19) (actual rows=1.00 loops=21)
+                    Cache Key: v.author_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Index Cond: (id = v.author_id)
+                          Index Searches: 21
+                          Buffers: shared hit=63
+        ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+              Index Cond: (video_id = v.id)
+              Index Searches: 21
+              Buffers: shared hit=82
+        SubPlan 1
+          ->  Index Scan using comment1_pkey on comment1  (cost=0.42..8.44 rows=1 width=8) (actual rows=0.90 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=82
+Planning:
+  Buffers: shared hit=187
+Planning Time: 0.566 ms
+Execution Time: 1.101 ms
+1 1
+Limit  (cost=1.45..200.94 rows=21 width=218) (actual rows=21.00 loops=1)
+  Buffers: shared hit=297
+  ->  Nested Loop Left Join  (cost=1.45..2765537.16 rows=291121 width=218) (actual rows=21.00 loops=1)
+        Buffers: shared hit=297
+        ->  Nested Loop Left Join  (cost=1.15..244000.50 rows=291121 width=167) (actual rows=21.00 loops=1)
+              Buffers: shared hit=152
+              ->  Nested Loop  (cost=0.72..101903.33 rows=291121 width=159) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=70
+                    ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                          Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                          Index Searches: 1
+                          Buffers: shared hit=7
+                    ->  Memoize  (cost=0.30..0.35 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Cache Key: v.author_id
+                          Cache Mode: logical
+                          Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                          Buffers: shared hit=63
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Memoize  (cost=0.30..0.34 rows=1 width=35) (actual rows=1.00 loops=21)
+              Cache Key: v.author_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=63
+              ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..0.33 rows=1 width=35) (actual rows=1.00 loops=21)
+                    Index Cond: (user_id = v.author_id)
+                    Index Searches: 21
+                    Buffers: shared hit=63
+        SubPlan 1
+          ->  Index Scan using comment1_pkey on comment1  (cost=0.42..8.44 rows=1 width=8) (actual rows=0.90 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=82
+Planning:
+  Buffers: shared hit=43
+Planning Time: 0.258 ms
+Execution Time: 0.608 ms
+1 2
+Limit  (cost=1.88..449.85 rows=21 width=259) (actual rows=21.00 loops=1)
+  Buffers: shared hit=383
+  ->  Nested Loop Left Join  (cost=1.88..6210234.90 rows=291121 width=259) (actual rows=21.00 loops=1)
+        Join Filter: (f.video_id = v.id)
+        Rows Removed by Join Filter: 203
+        Buffers: shared hit=383
+        ->  Nested Loop Left Join  (cost=1.45..308475.92 rows=291121 width=194) (actual rows=21.00 loops=1)
+              Buffers: shared hit=215
+              ->  Nested Loop Left Join  (cost=1.15..244000.50 rows=291121 width=167) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=152
+                    ->  Nested Loop  (cost=0.72..101903.33 rows=291121 width=159) (actual rows=21.00 loops=1)
+                          Buffers: shared hit=70
+                          ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                                Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                                Index Searches: 1
+                                Buffers: shared hit=7
+                          ->  Memoize  (cost=0.30..0.35 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Cache Key: v.author_id
+                                Cache Mode: logical
+                                Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                                Buffers: shared hit=63
+                                ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                                      Index Cond: (id = v.author_id)
+                                      Index Searches: 21
+                                      Buffers: shared hit=63
+                    ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+                          Index Cond: (video_id = v.id)
+                          Index Searches: 21
+                          Buffers: shared hit=82
+              ->  Memoize  (cost=0.30..0.34 rows=1 width=35) (actual rows=1.00 loops=21)
+                    Cache Key: v.author_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..0.33 rows=1 width=35) (actual rows=1.00 loops=21)
+                          Index Cond: (user_id = v.author_id)
+                          Index Searches: 21
+                          Buffers: shared hit=63
+        ->  Materialize  (cost=0.42..8.65 rows=10 width=16) (actual rows=9.71 loops=21)
+              Storage: Memory  Maximum Storage: 17kB
+              Buffers: shared hit=4
+              ->  Index Only Scan using video_favorites_pkey on video_favorites f  (cost=0.42..8.60 rows=10 width=16) (actual rows=10.00 loops=1)
+                    Index Cond: (user_id = '94000000000000018'::bigint)
+                    Heap Fetches: 0
+                    Index Searches: 1
+                    Buffers: shared hit=4
+        SubPlan 1
+          ->  Index Scan using comment1_pkey on comment1  (cost=0.42..8.44 rows=1 width=8) (actual rows=0.90 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=82
+        SubPlan 2
+          ->  Index Scan using favorite1_pkey on favorite1  (cost=0.29..8.31 rows=1 width=8) (actual rows=0.90 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=61
+        SubPlan 3
+          ->  Sort  (cost=3.36..3.37 rows=1 width=8) (actual rows=0.10 loops=21)
+                Sort Key: i.folder_id
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=21
+                ->  Seq Scan on favorite_items i  (cost=0.00..3.35 rows=1 width=8) (actual rows=0.10 loops=21)
+                      Filter: ((user_id = f.user_id) AND (video_id = f.video_id))
+                      Rows Removed by Filter: 2
+                      Buffers: shared hit=21
+Planning:
+  Buffers: shared hit=53
+Planning Time: 0.652 ms
+Execution Time: 0.418 ms
+1 3
+Nested Loop Left Join  (cost=1.88..695.92 rows=21 width=259) (actual rows=21.00 loops=1)
+  Join Filter: (f.video_id = v.id)
+  Rows Removed by Join Filter: 203
+  Buffers: shared hit=383
+  ->  Nested Loop Left Join  (cost=1.45..261.57 rows=21 width=194) (actual rows=21.00 loops=1)
+        Buffers: shared hit=215
+        ->  Nested Loop Left Join  (cost=1.15..221.08 rows=21 width=167) (actual rows=21.00 loops=1)
+              Buffers: shared hit=152
+              ->  Nested Loop  (cost=0.72..43.84 rows=21 width=159) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=70
+                    ->  Limit  (cost=0.42..3.36 rows=21 width=148) (actual rows=21.00 loops=1)
+                          Buffers: shared hit=7
+                          ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                                Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                                Index Searches: 1
+                                Buffers: shared hit=7
+                    ->  Memoize  (cost=0.30..8.32 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Cache Key: v.author_id
+                          Cache Mode: logical
+                          Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                          Buffers: shared hit=63
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..8.31 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..8.44 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Memoize  (cost=0.30..8.32 rows=1 width=35) (actual rows=1.00 loops=21)
+              Cache Key: v.author_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=63
+              ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..8.31 rows=1 width=35) (actual rows=1.00 loops=21)
+                    Index Cond: (user_id = v.author_id)
+                    Index Searches: 21
+                    Buffers: shared hit=63
+  ->  Materialize  (cost=0.42..8.65 rows=10 width=16) (actual rows=9.71 loops=21)
+        Storage: Memory  Maximum Storage: 17kB
+        Buffers: shared hit=4
+        ->  Index Only Scan using video_favorites_pkey on video_favorites f  (cost=0.42..8.60 rows=10 width=16) (actual rows=10.00 loops=1)
+              Index Cond: (user_id = '94000000000000018'::bigint)
+              Heap Fetches: 0
+              Index Searches: 1
+              Buffers: shared hit=4
+  SubPlan 1
+    ->  Index Scan using comment1_pkey on comment1  (cost=0.42..8.44 rows=1 width=8) (actual rows=0.90 loops=21)
+          Index Cond: (target = v.id)
+          Index Searches: 21
+          Buffers: shared hit=82
+  SubPlan 2
+    ->  Index Scan using favorite1_pkey on favorite1  (cost=0.29..8.31 rows=1 width=8) (actual rows=0.90 loops=21)
+          Index Cond: (target = v.id)
+          Index Searches: 21
+          Buffers: shared hit=61
+  SubPlan 3
+    ->  Sort  (cost=3.36..3.37 rows=1 width=8) (actual rows=0.10 loops=21)
+          Sort Key: i.folder_id
+          Sort Method: quicksort  Memory: 25kB
+          Buffers: shared hit=21
+          ->  Seq Scan on favorite_items i  (cost=0.00..3.35 rows=1 width=8) (actual rows=0.10 loops=21)
+                Filter: ((user_id = f.user_id) AND (video_id = f.video_id))
+                Rows Removed by Filter: 2
+                Buffers: shared hit=21
+Planning:
+  Buffers: shared hit=23
+Planning Time: 0.200 ms
+Execution Time: 0.213 ms
+16 0
+Limit  (cost=1.15..307.97 rows=21 width=191) (actual rows=21.00 loops=1)
+  Buffers: shared hit=237
+  ->  Nested Loop Left Join  (cost=1.15..4253464.47 rows=291121 width=191) (actual rows=21.00 loops=1)
+        Buffers: shared hit=237
+        ->  Nested Loop  (cost=0.72..101903.33 rows=291121 width=159) (actual rows=21.00 loops=1)
+              Buffers: shared hit=70
+              ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                    Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                    Index Searches: 1
+                    Buffers: shared hit=7
+              ->  Memoize  (cost=0.30..0.35 rows=1 width=19) (actual rows=1.00 loops=21)
+                    Cache Key: v.author_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Index Cond: (id = v.author_id)
+                          Index Searches: 21
+                          Buffers: shared hit=63
+        ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+              Index Cond: (video_id = v.id)
+              Index Searches: 21
+              Buffers: shared hit=82
+        SubPlan 1
+          ->  Aggregate  (cost=13.76..13.77 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=85
+                ->  Index Scan using comment16_pkey on comment16  (cost=0.43..13.75 rows=4 width=8) (actual rows=14.48 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=85
+Planning:
+  Buffers: shared hit=62
+Planning Time: 0.171 ms
+Execution Time: 0.289 ms
+16 1
+Limit  (cost=1.45..312.92 rows=21 width=218) (actual rows=21.00 loops=1)
+  Buffers: shared hit=300
+  ->  Nested Loop Left Join  (cost=1.45..4317939.90 rows=291121 width=218) (actual rows=21.00 loops=1)
+        Buffers: shared hit=300
+        ->  Nested Loop Left Join  (cost=1.15..244000.50 rows=291121 width=167) (actual rows=21.00 loops=1)
+              Buffers: shared hit=152
+              ->  Nested Loop  (cost=0.72..101903.33 rows=291121 width=159) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=70
+                    ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                          Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                          Index Searches: 1
+                          Buffers: shared hit=7
+                    ->  Memoize  (cost=0.30..0.35 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Cache Key: v.author_id
+                          Cache Mode: logical
+                          Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                          Buffers: shared hit=63
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Memoize  (cost=0.30..0.34 rows=1 width=35) (actual rows=1.00 loops=21)
+              Cache Key: v.author_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=63
+              ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..0.33 rows=1 width=35) (actual rows=1.00 loops=21)
+                    Index Cond: (user_id = v.author_id)
+                    Index Searches: 21
+                    Buffers: shared hit=63
+        SubPlan 1
+          ->  Aggregate  (cost=13.76..13.77 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=85
+                ->  Index Scan using comment16_pkey on comment16  (cost=0.43..13.75 rows=4 width=8) (actual rows=14.48 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=85
+Planning:
+  Buffers: shared hit=43
+Planning Time: 0.356 ms
+Execution Time: 0.584 ms
+16 2
+Limit  (cost=1.85..718.49 rows=21 width=259) (actual rows=21.00 loops=1)
+  Buffers: shared hit=410
+  ->  Nested Loop Left Join  (cost=1.85..9934598.33 rows=291121 width=259) (actual rows=21.00 loops=1)
+        Join Filter: (f.video_id = v.id)
+        Rows Removed by Join Filter: 203
+        Buffers: shared hit=410
+        ->  Nested Loop Left Join  (cost=1.43..377087.40 rows=291121 width=194) (actual rows=21.00 loops=1)
+              Buffers: shared hit=215
+              ->  Nested Loop Left Join  (cost=1.01..234990.23 rows=291121 width=186) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=133
+                    ->  Nested Loop  (cost=0.71..139894.82 rows=291121 width=159) (actual rows=21.00 loops=1)
+                          Buffers: shared hit=70
+                          ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                                Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                                Index Searches: 1
+                                Buffers: shared hit=7
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+                    ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..0.33 rows=1 width=35) (actual rows=1.00 loops=21)
+                          Index Cond: (user_id = v.author_id)
+                          Index Searches: 21
+                          Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Materialize  (cost=0.42..8.65 rows=10 width=16) (actual rows=9.71 loops=21)
+              Storage: Memory  Maximum Storage: 17kB
+              Buffers: shared hit=4
+              ->  Index Only Scan using video_favorites_pkey on video_favorites f  (cost=0.42..8.60 rows=10 width=16) (actual rows=10.00 loops=1)
+                    Index Cond: (user_id = '94000000000000018'::bigint)
+                    Heap Fetches: 0
+                    Index Searches: 1
+                    Buffers: shared hit=4
+        SubPlan 1
+          ->  Aggregate  (cost=13.76..13.77 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=85
+                ->  Index Scan using comment16_pkey on comment16  (cost=0.43..13.75 rows=4 width=8) (actual rows=14.48 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=85
+        SubPlan 2
+          ->  Aggregate  (cost=15.52..15.54 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=85
+                ->  Index Scan using favorite16_pkey on favorite16  (cost=0.42..15.51 rows=5 width=8) (actual rows=14.48 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=85
+        SubPlan 3
+          ->  Sort  (cost=3.36..3.37 rows=1 width=8) (actual rows=0.10 loops=21)
+                Sort Key: i.folder_id
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=21
+                ->  Seq Scan on favorite_items i  (cost=0.00..3.35 rows=1 width=8) (actual rows=0.10 loops=21)
+                      Filter: ((user_id = f.user_id) AND (video_id = f.video_id))
+                      Rows Removed by Filter: 2
+                      Buffers: shared hit=21
+Planning:
+  Buffers: shared hit=53
+Planning Time: 0.589 ms
+Execution Time: 0.201 ms
+16 3
+Nested Loop Left Join  (cost=1.88..959.63 rows=21 width=259) (actual rows=21.00 loops=1)
+  Join Filter: (f.video_id = v.id)
+  Rows Removed by Join Filter: 203
+  Buffers: shared hit=410
+  ->  Nested Loop Left Join  (cost=1.45..261.57 rows=21 width=194) (actual rows=21.00 loops=1)
+        Buffers: shared hit=215
+        ->  Nested Loop Left Join  (cost=1.15..221.08 rows=21 width=167) (actual rows=21.00 loops=1)
+              Buffers: shared hit=152
+              ->  Nested Loop  (cost=0.72..43.84 rows=21 width=159) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=70
+                    ->  Limit  (cost=0.42..3.36 rows=21 width=148) (actual rows=21.00 loops=1)
+                          Buffers: shared hit=7
+                          ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                                Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                                Index Searches: 1
+                                Buffers: shared hit=7
+                    ->  Memoize  (cost=0.30..8.32 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Cache Key: v.author_id
+                          Cache Mode: logical
+                          Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                          Buffers: shared hit=63
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..8.31 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..8.44 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Memoize  (cost=0.30..8.32 rows=1 width=35) (actual rows=1.00 loops=21)
+              Cache Key: v.author_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=63
+              ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..8.31 rows=1 width=35) (actual rows=1.00 loops=21)
+                    Index Cond: (user_id = v.author_id)
+                    Index Searches: 21
+                    Buffers: shared hit=63
+  ->  Materialize  (cost=0.42..8.65 rows=10 width=16) (actual rows=9.71 loops=21)
+        Storage: Memory  Maximum Storage: 17kB
+        Buffers: shared hit=4
+        ->  Index Only Scan using video_favorites_pkey on video_favorites f  (cost=0.42..8.60 rows=10 width=16) (actual rows=10.00 loops=1)
+              Index Cond: (user_id = '94000000000000018'::bigint)
+              Heap Fetches: 0
+              Index Searches: 1
+              Buffers: shared hit=4
+  SubPlan 1
+    ->  Aggregate  (cost=13.76..13.77 rows=1 width=8) (actual rows=1.00 loops=21)
+          Buffers: shared hit=85
+          ->  Index Scan using comment16_pkey on comment16  (cost=0.43..13.75 rows=4 width=8) (actual rows=14.48 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=85
+  SubPlan 2
+    ->  Aggregate  (cost=15.52..15.54 rows=1 width=8) (actual rows=1.00 loops=21)
+          Buffers: shared hit=85
+          ->  Index Scan using favorite16_pkey on favorite16  (cost=0.42..15.51 rows=5 width=8) (actual rows=14.48 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=85
+  SubPlan 3
+    ->  Sort  (cost=3.36..3.37 rows=1 width=8) (actual rows=0.10 loops=21)
+          Sort Key: i.folder_id
+          Sort Method: quicksort  Memory: 25kB
+          Buffers: shared hit=21
+          ->  Seq Scan on favorite_items i  (cost=0.00..3.35 rows=1 width=8) (actual rows=0.10 loops=21)
+                Filter: ((user_id = f.user_id) AND (video_id = f.video_id))
+                Rows Removed by Filter: 2
+                Buffers: shared hit=21
+Planning:
+  Buffers: shared hit=23
+Planning Time: 0.235 ms
+Execution Time: 0.235 ms
+64 0
+Limit  (cost=1.15..382.31 rows=21 width=191) (actual rows=21.00 loops=1)
+  Buffers: shared hit=244
+  ->  Nested Loop Left Join  (cost=1.15..5284032.81 rows=291121 width=191) (actual rows=21.00 loops=1)
+        Buffers: shared hit=244
+        ->  Nested Loop  (cost=0.72..101903.33 rows=291121 width=159) (actual rows=21.00 loops=1)
+              Buffers: shared hit=70
+              ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                    Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                    Index Searches: 1
+                    Buffers: shared hit=7
+              ->  Memoize  (cost=0.30..0.35 rows=1 width=19) (actual rows=1.00 loops=21)
+                    Cache Key: v.author_id
+                    Cache Mode: logical
+                    Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                    Buffers: shared hit=63
+                    ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Index Cond: (id = v.author_id)
+                          Index Searches: 21
+                          Buffers: shared hit=63
+        ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+              Index Cond: (video_id = v.id)
+              Index Searches: 21
+              Buffers: shared hit=82
+        SubPlan 1
+          ->  Aggregate  (cost=17.30..17.31 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=92
+                ->  Index Scan using comment64_pkey on comment64  (cost=0.43..17.28 rows=6 width=8) (actual rows=57.90 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=92
+Planning:
+  Buffers: shared hit=62
+Planning Time: 0.231 ms
+Execution Time: 0.378 ms
+64 1
+Limit  (cost=1.45..387.26 rows=21 width=218) (actual rows=21.00 loops=1)
+  Buffers: shared hit=307
+  ->  Nested Loop Left Join  (cost=1.45..5348508.24 rows=291121 width=218) (actual rows=21.00 loops=1)
+        Buffers: shared hit=307
+        ->  Nested Loop Left Join  (cost=1.15..244000.50 rows=291121 width=167) (actual rows=21.00 loops=1)
+              Buffers: shared hit=152
+              ->  Nested Loop  (cost=0.72..101903.33 rows=291121 width=159) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=70
+                    ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                          Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                          Index Searches: 1
+                          Buffers: shared hit=7
+                    ->  Memoize  (cost=0.30..0.35 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Cache Key: v.author_id
+                          Cache Mode: logical
+                          Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                          Buffers: shared hit=63
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Memoize  (cost=0.30..0.34 rows=1 width=35) (actual rows=1.00 loops=21)
+              Cache Key: v.author_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=63
+              ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..0.33 rows=1 width=35) (actual rows=1.00 loops=21)
+                    Index Cond: (user_id = v.author_id)
+                    Index Searches: 21
+                    Buffers: shared hit=63
+        SubPlan 1
+          ->  Aggregate  (cost=17.30..17.31 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=92
+                ->  Index Scan using comment64_pkey on comment64  (cost=0.43..17.28 rows=6 width=8) (actual rows=57.90 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=92
+Planning:
+  Buffers: shared hit=43
+Planning Time: 0.255 ms
+Execution Time: 0.275 ms
+64 2
+Limit  (cost=1.85..978.68 rows=21 width=259) (actual rows=21.00 loops=1)
+  Buffers: shared hit=424
+  ->  Nested Loop Left Join  (cost=1.85..13541587.52 rows=291121 width=259) (actual rows=21.00 loops=1)
+        Join Filter: (f.video_id = v.id)
+        Rows Removed by Join Filter: 203
+        Buffers: shared hit=424
+        ->  Nested Loop Left Join  (cost=1.43..377087.40 rows=291121 width=194) (actual rows=21.00 loops=1)
+              Buffers: shared hit=215
+              ->  Nested Loop Left Join  (cost=1.01..234990.23 rows=291121 width=186) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=133
+                    ->  Nested Loop  (cost=0.71..139894.82 rows=291121 width=159) (actual rows=21.00 loops=1)
+                          Buffers: shared hit=70
+                          ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                                Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                                Index Searches: 1
+                                Buffers: shared hit=7
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..0.34 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+                    ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..0.33 rows=1 width=35) (actual rows=1.00 loops=21)
+                          Index Cond: (user_id = v.author_id)
+                          Index Searches: 21
+                          Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..0.49 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Materialize  (cost=0.42..8.65 rows=10 width=16) (actual rows=9.71 loops=21)
+              Storage: Memory  Maximum Storage: 17kB
+              Buffers: shared hit=4
+              ->  Index Only Scan using video_favorites_pkey on video_favorites f  (cost=0.42..8.60 rows=10 width=16) (actual rows=10.00 loops=1)
+                    Index Cond: (user_id = '94000000000000018'::bigint)
+                    Heap Fetches: 0
+                    Index Searches: 1
+                    Buffers: shared hit=4
+        SubPlan 1
+          ->  Aggregate  (cost=17.30..17.31 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=92
+                ->  Index Scan using comment64_pkey on comment64  (cost=0.43..17.28 rows=6 width=8) (actual rows=57.90 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=92
+        SubPlan 2
+          ->  Aggregate  (cost=24.38..24.39 rows=1 width=8) (actual rows=1.00 loops=21)
+                Buffers: shared hit=92
+                ->  Index Scan using favorite64_pkey on favorite64  (cost=0.42..24.35 rows=10 width=8) (actual rows=57.90 loops=21)
+                      Index Cond: (target = v.id)
+                      Index Searches: 21
+                      Buffers: shared hit=92
+        SubPlan 3
+          ->  Sort  (cost=3.36..3.37 rows=1 width=8) (actual rows=0.10 loops=21)
+                Sort Key: i.folder_id
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=21
+                ->  Seq Scan on favorite_items i  (cost=0.00..3.35 rows=1 width=8) (actual rows=0.10 loops=21)
+                      Filter: ((user_id = f.user_id) AND (video_id = f.video_id))
+                      Rows Removed by Filter: 2
+                      Buffers: shared hit=21
+Planning:
+  Buffers: shared hit=53
+Planning Time: 0.690 ms
+Execution Time: 0.348 ms
+64 3
+Nested Loop Left Join  (cost=1.88..1219.82 rows=21 width=259) (actual rows=21.00 loops=1)
+  Join Filter: (f.video_id = v.id)
+  Rows Removed by Join Filter: 203
+  Buffers: shared hit=424
+  ->  Nested Loop Left Join  (cost=1.45..261.57 rows=21 width=194) (actual rows=21.00 loops=1)
+        Buffers: shared hit=215
+        ->  Nested Loop Left Join  (cost=1.15..221.08 rows=21 width=167) (actual rows=21.00 loops=1)
+              Buffers: shared hit=152
+              ->  Nested Loop  (cost=0.72..43.84 rows=21 width=159) (actual rows=21.00 loops=1)
+                    Buffers: shared hit=70
+                    ->  Limit  (cost=0.42..3.36 rows=21 width=148) (actual rows=21.00 loops=1)
+                          Buffers: shared hit=7
+                          ->  Index Scan using videos_latest on videos v  (cost=0.42..40671.45 rows=291121 width=148) (actual rows=21.00 loops=1)
+                                Index Cond: ((first_public_at IS NOT NULL) AND (ROW(first_public_at, id) < ROW('2099-01-01 00:00:00+00'::timestamp with time zone, '94000000000000000'::bigint)))
+                                Index Searches: 1
+                                Buffers: shared hit=7
+                    ->  Memoize  (cost=0.30..8.32 rows=1 width=19) (actual rows=1.00 loops=21)
+                          Cache Key: v.author_id
+                          Cache Mode: logical
+                          Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+                          Buffers: shared hit=63
+                          ->  Index Scan using users_pkey on users u  (cost=0.29..8.31 rows=1 width=19) (actual rows=1.00 loops=21)
+                                Index Cond: (id = v.author_id)
+                                Index Searches: 21
+                                Buffers: shared hit=63
+              ->  Index Scan using video_view_counts_pkey on video_view_counts vc  (cost=0.42..8.44 rows=1 width=16) (actual rows=0.90 loops=21)
+                    Index Cond: (video_id = v.id)
+                    Index Searches: 21
+                    Buffers: shared hit=82
+        ->  Memoize  (cost=0.30..8.32 rows=1 width=35) (actual rows=1.00 loops=21)
+              Cache Key: v.author_id
+              Cache Mode: logical
+              Hits: 0  Misses: 21  Evictions: 0  Overflows: 0  Memory Usage: 3kB
+              Buffers: shared hit=63
+              ->  Index Scan using profiles_pkey on profiles p  (cost=0.29..8.31 rows=1 width=35) (actual rows=1.00 loops=21)
+                    Index Cond: (user_id = v.author_id)
+                    Index Searches: 21
+                    Buffers: shared hit=63
+  ->  Materialize  (cost=0.42..8.65 rows=10 width=16) (actual rows=9.71 loops=21)
+        Storage: Memory  Maximum Storage: 17kB
+        Buffers: shared hit=4
+        ->  Index Only Scan using video_favorites_pkey on video_favorites f  (cost=0.42..8.60 rows=10 width=16) (actual rows=10.00 loops=1)
+              Index Cond: (user_id = '94000000000000018'::bigint)
+              Heap Fetches: 0
+              Index Searches: 1
+              Buffers: shared hit=4
+  SubPlan 1
+    ->  Aggregate  (cost=17.30..17.31 rows=1 width=8) (actual rows=1.00 loops=21)
+          Buffers: shared hit=92
+          ->  Index Scan using comment64_pkey on comment64  (cost=0.43..17.28 rows=6 width=8) (actual rows=57.90 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=92
+  SubPlan 2
+    ->  Aggregate  (cost=24.38..24.39 rows=1 width=8) (actual rows=1.00 loops=21)
+          Buffers: shared hit=92
+          ->  Index Scan using favorite64_pkey on favorite64  (cost=0.42..24.35 rows=10 width=8) (actual rows=57.90 loops=21)
+                Index Cond: (target = v.id)
+                Index Searches: 21
+                Buffers: shared hit=92
+  SubPlan 3
+    ->  Sort  (cost=3.36..3.37 rows=1 width=8) (actual rows=0.10 loops=21)
+          Sort Key: i.folder_id
+          Sort Method: quicksort  Memory: 25kB
+          Buffers: shared hit=21
+          ->  Seq Scan on favorite_items i  (cost=0.00..3.35 rows=1 width=8) (actual rows=0.10 loops=21)
+                Filter: ((user_id = f.user_id) AND (video_id = f.video_id))
+                Rows Removed by Filter: 2
+                Buffers: shared hit=21
+Planning:
+  Buffers: shared hit=23
+Planning Time: 0.220 ms
+Execution Time: 0.355 ms

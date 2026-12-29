@@ -1,0 +1,268 @@
+late 10
+Sort  (cost=1244.14..1244.45 rows=123 width=18) (actual rows=133.00 loops=1)
+  Sort Key: o.first_public_at DESC, o.id DESC
+  Sort Method: quicksort  Memory: 30kB
+  Buffers: shared hit=1303 dirtied=89
+  CTE ordinary
+    ->  Limit  (cost=220.64..220.94 rows=120 width=16) (actual rows=120.00 loops=1)
+          Buffers: shared hit=570
+          ->  Sort  (cost=220.64..221.07 rows=172 width=16) (actual rows=120.00 loops=1)
+                Sort Key: v_2.first_public_at DESC, v_2.id DESC
+                Sort Method: top-N heapsort  Memory: 32kB
+                Buffers: shared hit=570
+                ->  Merge Anti Join  (cost=1.91..214.25 rows=172 width=16) (actual rows=603.00 loops=1)
+                      Merge Cond: (v_2.author_id = h_1.author_id)
+                      Buffers: shared hit=570
+                      ->  Nested Loop  (cost=0.85..212.74 rows=172 width=24) (actual rows=617.00 loops=1)
+                            Buffers: shared hit=569
+                            ->  Index Only Scan using follows_pkey on follows f_1  (cost=0.43..9.31 rows=44 width=8) (actual rows=150.00 loops=1)
+                                  Index Cond: (follower_id = '94000000000000010'::bigint)
+                                  Filter: (followee_id <> follower_id)
+                                  Heap Fetches: 0
+                                  Index Searches: 1
+                                  Buffers: shared hit=6
+                            ->  Index Only Scan using videos_author_timeline on videos v_2  (cost=0.42..4.58 rows=4 width=24) (actual rows=4.11 loops=150)
+                                  Index Cond: (author_id = f_1.followee_id)
+                                  Heap Fetches: 112
+                                  Index Searches: 150
+                                  Buffers: shared hit=563
+                      ->  Sort  (cost=1.05..1.06 rows=3 width=8) (actual rows=3.00 loops=1)
+                            Sort Key: h_1.author_id
+                            Sort Method: quicksort  Memory: 25kB
+                            Buffers: shared hit=1
+                            ->  Seq Scan on feed_pull_authors h_1  (cost=0.00..1.03 rows=3 width=8) (actual rows=3.00 loops=1)
+                                  Buffers: shared hit=1
+  ->  Append  (cost=0.42..1018.94 rows=123 width=18) (actual rows=133.00 loops=1)
+        Buffers: shared hit=1300 dirtied=89
+        ->  Nested Loop  (cost=0.42..995.80 rows=120 width=18) (actual rows=120.00 loops=1)
+              Buffers: shared hit=1272 dirtied=89
+              ->  CTE Scan on ordinary o  (cost=0.00..2.40 rows=120 width=16) (actual rows=120.00 loops=1)
+                    Storage: Memory  Maximum Storage: 21kB
+                    Buffers: shared hit=570
+              ->  Index Scan using videos_pkey on videos v  (cost=0.42..8.27 rows=1 width=22) (actual rows=1.00 loops=120)
+                    Index Cond: (id = o.id)
+                    Index Searches: 120
+                    Buffers: shared hit=591
+        ->  Subquery Scan on vip  (cost=22.48..22.52 rows=3 width=18) (actual rows=13.00 loops=1)
+              Buffers: shared hit=28
+              ->  Limit  (cost=22.48..22.49 rows=3 width=16) (actual rows=13.00 loops=1)
+                    Buffers: shared hit=28
+                    ->  Sort  (cost=22.48..22.49 rows=3 width=16) (actual rows=13.00 loops=1)
+                          Sort Key: v_1.first_public_at DESC, v_1.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=28
+                          ->  Nested Loop  (cost=1.91..22.46 rows=3 width=16) (actual rows=13.00 loops=1)
+                                Buffers: shared hit=28
+                                ->  Merge Join  (cost=1.48..1.92 rows=1 width=8) (actual rows=3.00 loops=1)
+                                      Merge Cond: (f.followee_id = h.author_id)
+                                      Buffers: shared hit=5
+                                      ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..9.31 rows=44 width=8) (actual rows=6.00 loops=1)
+                                            Index Cond: (follower_id = '94000000000000010'::bigint)
+                                            Filter: (followee_id <> follower_id)
+                                            Heap Fetches: 0
+                                            Index Searches: 1
+                                            Buffers: shared hit=4
+                                      ->  Sort  (cost=1.05..1.06 rows=3 width=8) (actual rows=3.00 loops=1)
+                                            Sort Key: h.author_id
+                                            Sort Method: quicksort  Memory: 25kB
+                                            Buffers: shared hit=1
+                                            ->  Seq Scan on feed_pull_authors h  (cost=0.00..1.03 rows=3 width=8) (actual rows=3.00 loops=1)
+                                                  Buffers: shared hit=1
+                                ->  Limit  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.33 loops=3)
+                                      Buffers: shared hit=23
+                                      ->  Index Scan using videos_author_timeline on videos v_1  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.33 loops=3)
+                                            Index Cond: (author_id = f.followee_id)
+                                            Filter: ((visibility = 'public'::text) AND (moderation = 'normal'::text))
+                                            Rows Removed by Filter: 0
+                                            Index Searches: 3
+                                            Buffers: shared hit=23
+Planning:
+  Buffers: shared hit=415
+Planning Time: 1.273 ms
+Execution Time: 1.904 ms
+cold lateRank10 21 120 true
+front lateRank10 parallel 0 1.6464
+front lateRank10 shared 0 2.7381
+front lateRank10 shared 1 1.0431
+front lateRank10 parallel 1 0.4212
+front lateRank10 parallel 2 0.4314
+front lateRank10 shared 2 0.9960
+late 6
+Sort  (cost=4397.82..4398.13 rows=123 width=18) (actual rows=125.00 loops=1)
+  Sort Key: o.first_public_at DESC, o.id DESC
+  Sort Method: quicksort  Memory: 29kB
+  Buffers: shared hit=3560
+  CTE ordinary
+    ->  Limit  (cost=3372.93..3373.23 rows=120 width=16) (actual rows=120.00 loops=1)
+          Buffers: shared hit=3066
+          ->  Sort  (cost=3372.93..3380.70 rows=3109 width=16) (actual rows=120.00 loops=1)
+                Sort Key: v_2.first_public_at DESC, v_2.id DESC
+                Sort Method: top-N heapsort  Memory: 32kB
+                Buffers: shared hit=3066
+                ->  Merge Anti Join  (cost=0.98..3250.01 rows=3109 width=16) (actual rows=4099.00 loops=1)
+                      Merge Cond: (v_2.author_id = h_1.author_id)
+                      Buffers: shared hit=3066
+                      ->  Nested Loop  (cost=0.85..3230.05 rows=3109 width=24) (actual rows=4105.00 loops=1)
+                            Buffers: shared hit=3064
+                            ->  Index Only Scan using follows_pkey on follows f_1  (cost=0.43..38.18 rows=796 width=8) (actual rows=1000.00 loops=1)
+                                  Index Cond: (follower_id = '94000000000000006'::bigint)
+                                  Filter: (followee_id <> follower_id)
+                                  Heap Fetches: 0
+                                  Index Searches: 1
+                                  Buffers: shared hit=8
+                            ->  Index Only Scan using videos_author_timeline on videos v_2  (cost=0.42..3.97 rows=4 width=24) (actual rows=4.11 loops=1000)
+                                  Index Cond: (author_id = f_1.followee_id)
+                                  Heap Fetches: 55
+                                  Index Searches: 1000
+                                  Buffers: shared hit=3056
+                      ->  Index Only Scan using feed_pull_authors_pkey on feed_pull_authors h_1  (cost=0.13..12.18 rows=3 width=8) (actual rows=3.00 loops=1)
+                            Heap Fetches: 3
+                            Index Searches: 1
+                            Buffers: shared hit=2
+  ->  Append  (cost=0.42..1020.32 rows=123 width=18) (actual rows=125.00 loops=1)
+        Buffers: shared hit=3560
+        ->  Nested Loop  (cost=0.42..995.80 rows=120 width=18) (actual rows=120.00 loops=1)
+              Buffers: shared hit=3546
+              ->  CTE Scan on ordinary o  (cost=0.00..2.40 rows=120 width=16) (actual rows=120.00 loops=1)
+                    Storage: Memory  Maximum Storage: 21kB
+                    Buffers: shared hit=3066
+              ->  Index Scan using videos_pkey on videos v  (cost=0.42..8.27 rows=1 width=22) (actual rows=1.00 loops=120)
+                    Index Cond: (id = o.id)
+                    Index Searches: 120
+                    Buffers: shared hit=480
+        ->  Subquery Scan on vip  (cost=23.87..23.91 rows=3 width=18) (actual rows=5.00 loops=1)
+              Buffers: shared hit=14
+              ->  Limit  (cost=23.87..23.88 rows=3 width=16) (actual rows=5.00 loops=1)
+                    Buffers: shared hit=14
+                    ->  Sort  (cost=23.87..23.88 rows=3 width=16) (actual rows=5.00 loops=1)
+                          Sort Key: v_1.first_public_at DESC, v_1.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=14
+                          ->  Nested Loop  (cost=1.91..23.85 rows=3 width=16) (actual rows=5.00 loops=1)
+                                Buffers: shared hit=14
+                                ->  Merge Join  (cost=1.48..3.31 rows=1 width=8) (actual rows=1.00 loops=1)
+                                      Merge Cond: (f.followee_id = h.author_id)
+                                      Buffers: shared hit=5
+                                      ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..38.18 rows=796 width=8) (actual rows=2.00 loops=1)
+                                            Index Cond: (follower_id = '94000000000000006'::bigint)
+                                            Filter: (followee_id <> follower_id)
+                                            Heap Fetches: 0
+                                            Index Searches: 1
+                                            Buffers: shared hit=4
+                                      ->  Sort  (cost=1.05..1.06 rows=3 width=8) (actual rows=3.00 loops=1)
+                                            Sort Key: h.author_id
+                                            Sort Method: quicksort  Memory: 25kB
+                                            Buffers: shared hit=1
+                                            ->  Seq Scan on feed_pull_authors h  (cost=0.00..1.03 rows=3 width=8) (actual rows=3.00 loops=1)
+                                                  Buffers: shared hit=1
+                                ->  Limit  (cost=0.42..20.51 rows=3 width=16) (actual rows=5.00 loops=1)
+                                      Buffers: shared hit=9
+                                      ->  Index Scan using videos_author_timeline on videos v_1  (cost=0.42..20.51 rows=3 width=16) (actual rows=5.00 loops=1)
+                                            Index Cond: (author_id = f.followee_id)
+                                            Filter: ((visibility = 'public'::text) AND (moderation = 'normal'::text))
+                                            Rows Removed by Filter: 1
+                                            Index Searches: 1
+                                            Buffers: shared hit=9
+Planning:
+  Buffers: shared hit=37
+Planning Time: 0.168 ms
+Execution Time: 1.537 ms
+cold lateRank6 21 120 false
+front lateRank6 parallel 0 1.7867
+front lateRank6 shared 0 1.2395
+front lateRank6 shared 1 1.1968
+front lateRank6 parallel 1 1.7348
+front lateRank6 parallel 2 1.7442
+front lateRank6 shared 2 1.2072
+late 8
+Sort  (cost=14032.15..14032.46 rows=123 width=18) (actual rows=125.00 loops=1)
+  Sort Key: o.first_public_at DESC, o.id DESC
+  Sort Method: quicksort  Memory: 29kB
+  Buffers: shared hit=15803
+  CTE ordinary
+    ->  Limit  (cost=12998.77..12999.07 rows=120 width=16) (actual rows=120.00 loops=1)
+          Buffers: shared hit=15309
+          ->  Sort  (cost=12998.77..13049.28 rows=20205 width=16) (actual rows=120.00 loops=1)
+                Sort Key: v_2.first_public_at DESC, v_2.id DESC
+                Sort Method: top-N heapsort  Memory: 32kB
+                Buffers: shared hit=15309
+                ->  Merge Anti Join  (cost=0.99..12199.98 rows=20205 width=16) (actual rows=20479.00 loops=1)
+                      Merge Cond: (v_2.author_id = h_1.author_id)
+                      Buffers: shared hit=15309
+                      ->  Nested Loop  (cost=0.86..12137.27 rows=20206 width=24) (actual rows=20485.00 loops=1)
+                            Buffers: shared hit=15307
+                            ->  Index Only Scan using follows_pkey on follows f_1  (cost=0.43..214.93 rows=5174 width=8) (actual rows=5000.00 loops=1)
+                                  Index Cond: (follower_id = '94000000000000008'::bigint)
+                                  Filter: (followee_id <> follower_id)
+                                  Heap Fetches: 0
+                                  Index Searches: 1
+                                  Buffers: shared hit=28
+                            ->  Memoize  (cost=0.43..2.35 rows=4 width=24) (actual rows=4.10 loops=5000)
+                                  Cache Key: f_1.followee_id
+                                  Cache Mode: logical
+                                  Hits: 0  Misses: 5000  Evictions: 0  Overflows: 0  Memory Usage: 1472kB
+                                  Buffers: shared hit=15279
+                                  ->  Index Only Scan using videos_author_timeline on videos v_2  (cost=0.42..2.34 rows=4 width=24) (actual rows=4.10 loops=5000)
+                                        Index Cond: (author_id = f_1.followee_id)
+                                        Heap Fetches: 278
+                                        Index Searches: 5000
+                                        Buffers: shared hit=15279
+                      ->  Index Only Scan using feed_pull_authors_pkey on feed_pull_authors h_1  (cost=0.13..12.18 rows=3 width=8) (actual rows=3.00 loops=1)
+                            Heap Fetches: 3
+                            Index Searches: 1
+                            Buffers: shared hit=2
+  ->  Append  (cost=0.42..1028.81 rows=123 width=18) (actual rows=125.00 loops=1)
+        Buffers: shared hit=15803
+        ->  Nested Loop  (cost=0.42..995.80 rows=120 width=18) (actual rows=120.00 loops=1)
+              Buffers: shared hit=15789
+              ->  CTE Scan on ordinary o  (cost=0.00..2.40 rows=120 width=16) (actual rows=120.00 loops=1)
+                    Storage: Memory  Maximum Storage: 21kB
+                    Buffers: shared hit=15309
+              ->  Index Scan using videos_pkey on videos v  (cost=0.42..8.27 rows=1 width=22) (actual rows=1.00 loops=120)
+                    Index Cond: (id = o.id)
+                    Index Searches: 120
+                    Buffers: shared hit=480
+        ->  Subquery Scan on vip  (cost=32.36..32.40 rows=3 width=18) (actual rows=5.00 loops=1)
+              Buffers: shared hit=14
+              ->  Limit  (cost=32.36..32.37 rows=3 width=16) (actual rows=5.00 loops=1)
+                    Buffers: shared hit=14
+                    ->  Sort  (cost=32.36..32.37 rows=3 width=16) (actual rows=5.00 loops=1)
+                          Sort Key: v_1.first_public_at DESC, v_1.id DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=14
+                          ->  Nested Loop  (cost=1.91..32.34 rows=3 width=16) (actual rows=5.00 loops=1)
+                                Buffers: shared hit=14
+                                ->  Merge Join  (cost=1.48..11.79 rows=1 width=8) (actual rows=1.00 loops=1)
+                                      Merge Cond: (f.followee_id = h.author_id)
+                                      Buffers: shared hit=5
+                                      ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..214.93 rows=5174 width=8) (actual rows=2.00 loops=1)
+                                            Index Cond: (follower_id = '94000000000000008'::bigint)
+                                            Filter: (followee_id <> follower_id)
+                                            Heap Fetches: 0
+                                            Index Searches: 1
+                                            Buffers: shared hit=4
+                                      ->  Sort  (cost=1.05..1.06 rows=3 width=8) (actual rows=3.00 loops=1)
+                                            Sort Key: h.author_id
+                                            Sort Method: quicksort  Memory: 25kB
+                                            Buffers: shared hit=1
+                                            ->  Seq Scan on feed_pull_authors h  (cost=0.00..1.03 rows=3 width=8) (actual rows=3.00 loops=1)
+                                                  Buffers: shared hit=1
+                                ->  Limit  (cost=0.42..20.51 rows=3 width=16) (actual rows=5.00 loops=1)
+                                      Buffers: shared hit=9
+                                      ->  Index Scan using videos_author_timeline on videos v_1  (cost=0.42..20.51 rows=3 width=16) (actual rows=5.00 loops=1)
+                                            Index Cond: (author_id = f.followee_id)
+                                            Filter: ((visibility = 'public'::text) AND (moderation = 'normal'::text))
+                                            Rows Removed by Filter: 1
+                                            Index Searches: 1
+                                            Buffers: shared hit=9
+Planning:
+  Buffers: shared hit=37
+Planning Time: 0.157 ms
+Execution Time: 6.780 ms
+cold lateRank8 21 120 false
+front lateRank8 parallel 0 14.2173
+front lateRank8 shared 0 5.4238
+front lateRank8 shared 1 5.3730
+front lateRank8 parallel 1 13.7929
+front lateRank8 parallel 2 13.9150
+front lateRank8 shared 2 5.5587

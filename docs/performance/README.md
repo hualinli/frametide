@@ -65,3 +65,7 @@ bench-report 汇总 profile 脚本的 CSV 与 Prometheus 采样。CPU 是 API �
 使用 `MIDPOINT=1 IP_FACTOR=20 make bench-profile SCALE=medium` 单独补测 750 档。压测阶段不要修改正在执行的脚本。bench-verify 须在消费者排空后执行，除关系计数外，检查观看会话、分钟统计和作品播放总数，历史引用、作品与素材归属、Outbox 与死信。新增作品及互动会使数据卷发生变化；同一数据卷重跑时记录缓存状态与运行顺序。
 
 [首轮实测与限制](baseline/README.md)
+
+## Feed 读取简化
+
+[四组原型与决策](../../experiments/feed-read/README.md)使用 7ab41aa 的 Medium 副本，比较分片、卡片读取、关注候选与冷启动。原型吞吐仅覆盖 SQL 和驱动，业务压测另计。

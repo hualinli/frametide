@@ -1,0 +1,267 @@
+rows rank5211_f25_off0 21 2
+pull rank5211_f25_off0
+Limit  (cost=916.73..916.79 rows=21 width=16) (actual rows=21.00 loops=1)
+  Buffers: shared hit=185
+  ->  Sort  (cost=916.73..917.06 rows=132 width=16) (actual rows=21.00 loops=1)
+        Sort Key: v.first_public_at DESC, v.id DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=185
+        ->  Nested Loop  (cost=0.85..913.18 rows=132 width=16) (actual rows=101.00 loops=1)
+              Buffers: shared hit=185
+              ->  Index Only Scan using follows_outgoing on follows f  (cost=0.43..9.31 rows=44 width=8) (actual rows=25.00 loops=1)
+                    Index Cond: (follower_id = '94000000000005211'::bigint)
+                    Filter: (followee_id <> follower_id)
+                    Heap Fetches: 2
+                    Index Searches: 1
+                    Buffers: shared hit=6
+              ->  Limit  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.04 loops=25)
+                    Buffers: shared hit=179
+                    ->  Index Scan using videos_author_timeline on videos v  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.04 loops=25)
+                          Index Cond: (author_id = f.followee_id)
+                          Filter: ((visibility = 'public'::text) AND (moderation = 'normal'::text))
+                          Rows Removed by Filter: 0
+                          Index Searches: 25
+                          Buffers: shared hit=179
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.180 ms
+Execution Time: 0.296 ms
+scan rank5211_f25_off0
+Limit  (cost=530.68..530.68 rows=3 width=16) (actual rows=2.00 loops=1)
+  Buffers: shared hit=202
+  ->  Sort  (cost=530.68..530.68 rows=3 width=16) (actual rows=2.00 loops=1)
+        Sort Key: v.first_public_at DESC, v.id DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=202
+        ->  Hash Join  (cost=10.28..530.65 rows=3 width=16) (actual rows=2.00 loops=1)
+              Hash Cond: (v.author_id = f.followee_id)
+              Buffers: shared hit=202
+              ->  Limit  (cost=0.42..510.04 rows=4096 width=24) (actual rows=4096.00 loops=1)
+                    Buffers: shared hit=196
+                    ->  Index Scan using videos_latest on videos v  (cost=0.42..41628.29 rows=334579 width=24) (actual rows=4096.00 loops=1)
+                          Index Cond: (first_public_at IS NOT NULL)
+                          Index Searches: 1
+                          Buffers: shared hit=196
+              ->  Hash  (cost=9.31..9.31 rows=44 width=8) (actual rows=25.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    Buffers: shared hit=6
+                    ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..9.31 rows=44 width=8) (actual rows=25.00 loops=1)
+                          Index Cond: (follower_id = '94000000000005211'::bigint)
+                          Filter: (followee_id <> follower_id)
+                          Heap Fetches: 2
+                          Index Searches: 1
+                          Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=9
+Planning Time: 0.203 ms
+Execution Time: 1.133 ms
+rows rank5211_f25_off100 1 1
+rows rank10_f150_off0 21 8
+pull rank10_f150_off0
+Limit  (cost=916.73..916.79 rows=21 width=16) (actual rows=21.00 loops=1)
+  Buffers: shared hit=1072
+  ->  Sort  (cost=916.73..917.06 rows=132 width=16) (actual rows=21.00 loops=1)
+        Sort Key: v.first_public_at DESC, v.id DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=1072
+        ->  Nested Loop  (cost=0.85..913.18 rows=132 width=16) (actual rows=601.00 loops=1)
+              Buffers: shared hit=1072
+              ->  Index Only Scan using follows_outgoing on follows f  (cost=0.43..9.31 rows=44 width=8) (actual rows=150.00 loops=1)
+                    Index Cond: (follower_id = '94000000000000010'::bigint)
+                    Filter: (followee_id <> follower_id)
+                    Heap Fetches: 0
+                    Index Searches: 1
+                    Buffers: shared hit=5
+              ->  Limit  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.01 loops=150)
+                    Buffers: shared hit=1067
+                    ->  Index Scan using videos_author_timeline on videos v  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.01 loops=150)
+                          Index Cond: (author_id = f.followee_id)
+                          Filter: ((visibility = 'public'::text) AND (moderation = 'normal'::text))
+                          Rows Removed by Filter: 0
+                          Index Searches: 150
+                          Buffers: shared hit=1067
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.037 ms
+Execution Time: 0.348 ms
+scan rank10_f150_off0
+Limit  (cost=530.68..530.68 rows=3 width=16) (actual rows=8.00 loops=1)
+  Buffers: shared hit=202
+  ->  Sort  (cost=530.68..530.68 rows=3 width=16) (actual rows=8.00 loops=1)
+        Sort Key: v.first_public_at DESC, v.id DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=202
+        ->  Hash Join  (cost=10.28..530.65 rows=3 width=16) (actual rows=8.00 loops=1)
+              Hash Cond: (v.author_id = f.followee_id)
+              Buffers: shared hit=202
+              ->  Limit  (cost=0.42..510.04 rows=4096 width=24) (actual rows=4096.00 loops=1)
+                    Buffers: shared hit=196
+                    ->  Index Scan using videos_latest on videos v  (cost=0.42..41628.29 rows=334579 width=24) (actual rows=4096.00 loops=1)
+                          Index Cond: (first_public_at IS NOT NULL)
+                          Index Searches: 1
+                          Buffers: shared hit=196
+              ->  Hash  (cost=9.31..9.31 rows=44 width=8) (actual rows=150.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 14kB
+                    Buffers: shared hit=6
+                    ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..9.31 rows=44 width=8) (actual rows=150.00 loops=1)
+                          Index Cond: (follower_id = '94000000000000010'::bigint)
+                          Filter: (followee_id <> follower_id)
+                          Heap Fetches: 0
+                          Index Searches: 1
+                          Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=9
+Planning Time: 0.056 ms
+Execution Time: 0.379 ms
+rows rank10_f150_off100 21 4
+cold 150 21 120 false
+front 150 parallel 0 0.4924
+front 150 shared 0 0.7408
+front 150 shared 1 0.7271
+front 150 parallel 1 0.5004
+front 150 parallel 2 0.5202
+front 150 shared 2 0.6576
+rows rank6_f1000_off0 21 21
+pull rank6_f1000_off0
+Limit  (cost=16454.32..16454.37 rows=21 width=16) (actual rows=21.00 loops=1)
+  Buffers: shared hit=7113
+  ->  Sort  (cost=16454.32..16460.29 rows=2388 width=16) (actual rows=21.00 loops=1)
+        Sort Key: v.first_public_at DESC, v.id DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=7113
+        ->  Nested Loop  (cost=0.85..16389.93 rows=2388 width=16) (actual rows=4001.00 loops=1)
+              Buffers: shared hit=7113
+              ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..38.18 rows=796 width=8) (actual rows=1000.00 loops=1)
+                    Index Cond: (follower_id = '94000000000000006'::bigint)
+                    Filter: (followee_id <> follower_id)
+                    Heap Fetches: 0
+                    Index Searches: 1
+                    Buffers: shared hit=8
+              ->  Limit  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.00 loops=1000)
+                    Buffers: shared hit=7105
+                    ->  Index Scan using videos_author_timeline on videos v  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.00 loops=1000)
+                          Index Cond: (author_id = f.followee_id)
+                          Filter: ((visibility = 'public'::text) AND (moderation = 'normal'::text))
+                          Rows Removed by Filter: 0
+                          Index Searches: 1000
+                          Buffers: shared hit=7105
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.037 ms
+Execution Time: 2.162 ms
+scan rank6_f1000_off0
+Limit  (cost=570.41..570.46 rows=21 width=16) (actual rows=21.00 loops=1)
+  Buffers: shared hit=204
+  ->  Sort  (cost=570.41..570.54 rows=55 width=16) (actual rows=21.00 loops=1)
+        Sort Key: v.first_public_at DESC, v.id DESC
+        Sort Method: top-N heapsort  Memory: 25kB
+        Buffers: shared hit=204
+        ->  Hash Join  (cost=48.55..568.92 rows=55 width=16) (actual rows=52.00 loops=1)
+              Hash Cond: (v.author_id = f.followee_id)
+              Buffers: shared hit=204
+              ->  Limit  (cost=0.42..510.04 rows=4096 width=24) (actual rows=4096.00 loops=1)
+                    Buffers: shared hit=196
+                    ->  Index Scan using videos_latest on videos v  (cost=0.42..41628.29 rows=334579 width=24) (actual rows=4096.00 loops=1)
+                          Index Cond: (first_public_at IS NOT NULL)
+                          Index Searches: 1
+                          Buffers: shared hit=196
+              ->  Hash  (cost=38.18..38.18 rows=796 width=8) (actual rows=1000.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 48kB
+                    Buffers: shared hit=8
+                    ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..38.18 rows=796 width=8) (actual rows=1000.00 loops=1)
+                          Index Cond: (follower_id = '94000000000000006'::bigint)
+                          Filter: (followee_id <> follower_id)
+                          Heap Fetches: 0
+                          Index Searches: 1
+                          Buffers: shared hit=8
+Planning:
+  Buffers: shared hit=9
+Planning Time: 0.060 ms
+Execution Time: 0.432 ms
+rows rank6_f1000_off100 21 21
+rows rank6_f1000_off1000 21 21
+cold 1000 21 120 false
+front 1000 parallel 0 1.7957
+front 1000 shared 0 13.0008
+front 1000 shared 1 12.3865
+front 1000 parallel 1 1.8290
+front 1000 parallel 2 1.8412
+front 1000 shared 2 12.5530
+rows rank8_f5000_off0 21 21
+pull rank8_f5000_off0
+Limit  (cost=102593.46..102593.51 rows=21 width=16) (actual rows=21.00 loops=1)
+  Buffers: shared hit=35513
+  ->  Sort  (cost=102593.46..102632.26 rows=15522 width=16) (actual rows=21.00 loops=1)
+        Sort Key: v.first_public_at DESC, v.id DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=35513
+        ->  Nested Loop  (cost=0.86..102174.96 rows=15522 width=16) (actual rows=20002.00 loops=1)
+              Buffers: shared hit=35513
+              ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..214.93 rows=5174 width=8) (actual rows=5000.00 loops=1)
+                    Index Cond: (follower_id = '94000000000000008'::bigint)
+                    Filter: (followee_id <> follower_id)
+                    Heap Fetches: 0
+                    Index Searches: 1
+                    Buffers: shared hit=28
+              ->  Memoize  (cost=0.43..20.52 rows=3 width=16) (actual rows=4.00 loops=5000)
+                    Cache Key: f.followee_id
+                    Cache Mode: binary
+                    Hits: 0  Misses: 5000  Evictions: 0  Overflows: 0  Memory Usage: 1290kB
+                    Buffers: shared hit=35485
+                    ->  Limit  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.00 loops=5000)
+                          Buffers: shared hit=35485
+                          ->  Index Scan using videos_author_timeline on videos v  (cost=0.42..20.51 rows=3 width=16) (actual rows=4.00 loops=5000)
+                                Index Cond: (author_id = f.followee_id)
+                                Filter: ((visibility = 'public'::text) AND (moderation = 'normal'::text))
+                                Rows Removed by Filter: 0
+                                Index Searches: 5000
+                                Buffers: shared hit=35485
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.048 ms
+JIT:
+  Functions: 16
+  Options: Inlining false, Optimization false, Expressions true, Deforming true
+Execution Time: 14.447 ms
+scan rank8_f5000_off0
+Limit  (cost=0.86..226.98 rows=21 width=16) (actual rows=21.00 loops=1)
+  Buffers: shared hit=1018
+  ->  Nested Loop  (cost=0.86..3855.63 rows=358 width=16) (actual rows=21.00 loops=1)
+        Buffers: shared hit=1018
+        ->  Limit  (cost=0.42..510.04 rows=4096 width=24) (actual rows=332.00 loops=1)
+              Buffers: shared hit=21
+              ->  Index Scan using videos_latest on videos v  (cost=0.42..41628.29 rows=334579 width=24) (actual rows=332.00 loops=1)
+                    Index Cond: (first_public_at IS NOT NULL)
+                    Index Searches: 1
+                    Buffers: shared hit=21
+        ->  Memoize  (cost=0.44..3.95 rows=1 width=8) (actual rows=0.06 loops=332)
+              Cache Key: v.author_id
+              Cache Mode: logical
+              Hits: 0  Misses: 332  Evictions: 0  Overflows: 0  Memory Usage: 25kB
+              Buffers: shared hit=997
+              ->  Index Only Scan using follows_pkey on follows f  (cost=0.43..3.94 rows=1 width=8) (actual rows=0.06 loops=332)
+                    Index Cond: ((follower_id = '94000000000000008'::bigint) AND (followee_id = v.author_id))
+                    Filter: (followee_id <> follower_id)
+                    Heap Fetches: 0
+                    Index Searches: 332
+                    Buffers: shared hit=997
+Planning:
+  Buffers: shared hit=9
+Planning Time: 0.093 ms
+Execution Time: 0.210 ms
+rows rank8_f5000_off100 21 21
+rows rank8_f5000_off1000 21 21
+cold 5000 21 120 false
+front 5000 parallel 0 13.6077
+front 5000 shared 0 17.9810
+front 5000 shared 1 17.6673
+front 5000 parallel 1 13.9237
+front 5000 parallel 2 13.8844
+front 5000 shared 2 17.7019
+cold hidden 21 120 true
+front hidden parallel 0 0.4449
+front hidden shared 0 0.9606
+front hidden shared 1 0.9675
+front hidden parallel 1 0.3804
+front hidden parallel 2 0.3881
+front hidden shared 2 1.0172
