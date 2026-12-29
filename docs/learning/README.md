@@ -6,6 +6,8 @@
 
 [第二讲：MVCC、扫描与三种连接](02-mvcc-joins/README.md)沿用第一讲的数据，另用一次性关注表验证回表。
 
+[第三讲：UPDATE、HOT 与索引膨胀](03-hot/README.md)跟踪评论点赞更新，观察长快照、VACUUM 和索引重建。
+
 1. [为什么同样取 21 条，执行计划却相差几十倍？](01-feed/README.md) 阅读联合索引、Nested Loop、窗口和执行计划。
 2. 写入打散到 64 个计数分片后，读一页卡片需要合并多少行？从[计数模块](../../internal/counter/postgres/count.go)与[收藏聚合](../../internal/interaction/postgres/read.go)入手。
 3. 如何在不放松权限复核的前提下划分聚合层和独立接口的职责？沿[聚合器](../../internal/feed/aggregate.go)跟踪每次 SQL 的输入、输出与并发边界。

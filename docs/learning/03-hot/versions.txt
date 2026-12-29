@@ -1,0 +1,103 @@
+PostgreSQL 18.6 (Debian 18.6-1.pgdg13+2) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+before
+comments_author_id_request_id_key|(0,1) (0,2)
+comments_hot|(0,1)
+comments_latest|(0,1)
+comments_pkey|(0,1) (0,2)
+comments_thread|(0,2) (0,1)
+OK
+BEGIN
+1|10|(0,1)
+2|10|(0,2)
+root increment
+1
+Update on comments c  (cost=0.00..1.03 rows=0 width=0) (actual rows=0.00 loops=1)
+  Buffers: shared hit=16
+  WAL: records=6 bytes=479
+  ->  Seq Scan on comments c  (cost=0.00..1.03 rows=1 width=14) (actual rows=1.00 loops=1)
+        Filter: (id = '1'::bigint)
+        Rows Removed by Filter: 1
+        Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.021 ms
+Execution Time: 0.058 ms
+1|0|0
+1|1|8096|761|766|(0,3)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_KEYS_UPDATED}
+2|1|7984|761|0|(0,2)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID}
+3|1|7888|766|766|(0,3)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMAX_KEYSHR_LOCK,HEAP_XMAX_LOCK_ONLY,HEAP_UPDATED}
+comments_author_id_request_id_key|(0,1) (0,3) (0,2)
+comments_hot|(0,3) (0,1)
+comments_latest|(0,1) (0,3)
+comments_pkey|(0,1) (0,3) (0,2)
+comments_thread|(0,2) (0,1) (0,3)
+old snapshot
+1|10|(0,1)
+2|10|(0,2)
+new snapshot|1|11|(0,3)
+new snapshot|2|10|(0,2)
+reply increment
+2|0|0
+1|1|8096|761|766|(0,3)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_COMMITTED,HEAP_KEYS_UPDATED}
+2|1|7984|761|767|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED}
+3|1|7888|766|766|(0,3)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMAX_KEYSHR_LOCK,HEAP_XMAX_LOCK_ONLY,HEAP_XMIN_COMMITTED,HEAP_UPDATED}
+4|1|7776|767|0|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMAX_INVALID,HEAP_UPDATED}
+comments_author_id_request_id_key|(0,1) (0,3) (0,2) (0,4)
+comments_hot|(0,3) (0,1)
+comments_latest|(0,1) (0,3)
+comments_pkey|(0,1) (0,3) (0,2) (0,4)
+comments_thread|(0,2) (0,4) (0,1) (0,3)
+vacuum with snapshot
+1|1|8096|761|766|(0,3)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_COMMITTED,HEAP_KEYS_UPDATED}
+2|1|7984|761|767|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_COMMITTED}
+3|1|7888|766|766|(0,3)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMAX_KEYSHR_LOCK,HEAP_XMAX_LOCK_ONLY,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED}
+4|1|7776|767|0|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED}
+comments_author_id_request_id_key|(0,1) (0,3) (0,2) (0,4)
+comments_hot|(0,3) (0,1)
+comments_latest|(0,1) (0,3)
+comments_pkey|(0,1) (0,3) (0,2) (0,4)
+comments_thread|(0,2) (0,4) (0,1) (0,3)
+COMMIT
+OK
+vacuum after release
+1|0|0||||
+2|0|0||||
+3|1|8096|766|766|(0,3)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMAX_KEYSHR_LOCK,HEAP_XMAX_LOCK_ONLY,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED}
+4|1|7984|767|0|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED}
+comments_author_id_request_id_key|(0,3) (0,4)
+comments_hot|(0,3)
+comments_latest|(0,3)
+comments_pkey|(0,3) (0,4)
+comments_thread|(0,4) (0,3)
+non-indexed body update
+3|1|0
+1|1|7888|768|0|(0,1)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMAX_INVALID,HEAP_UPDATED,HEAP_ONLY_TUPLE}
+2|0|0||||
+3|1|8096|766|768|(0,1)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_UPDATED,HEAP_HOT_UPDATED}
+4|1|7984|767|0|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED}
+comments_author_id_request_id_key|(0,3) (0,4)
+comments_hot|(0,3)
+comments_latest|(0,3)
+comments_pkey|(0,3) (0,4)
+comments_thread|(0,4) (0,3)
+drop hot index in lab, likes increment
+4|2|0
+1|1|7888|768|770|(0,2)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_UPDATED,HEAP_HOT_UPDATED,HEAP_ONLY_TUPLE}
+2|1|7792|770|0|(0,2)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMAX_INVALID,HEAP_UPDATED,HEAP_ONLY_TUPLE}
+3|1|8096|766|768|(0,1)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_COMMITTED,HEAP_UPDATED,HEAP_HOT_UPDATED}
+4|1|7984|767|0|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED}
+comments_author_id_request_id_key|(0,3) (0,4)
+comments_latest|(0,3)
+comments_pkey|(0,3) (0,4)
+comments_thread|(0,4) (0,3)
+after pruning HOT chain
+1|0|0||||
+2|1|8096|770|0|(0,2)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED,HEAP_ONLY_TUPLE}
+3|2|2||||
+4|1|7984|767|0|(0,4)|{HEAP_HASNULL,HEAP_HASVARWIDTH,HEAP_XMIN_COMMITTED,HEAP_XMAX_INVALID,HEAP_UPDATED}
+comments_author_id_request_id_key|(0,3) (0,4)
+comments_latest|(0,3)
+comments_pkey|(0,3) (0,4)
+comments_thread|(0,4) (0,3)
+1|12|(0,2)
+2|11|(0,4)
