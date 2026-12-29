@@ -1,0 +1,59 @@
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+INSERT 0 150000
+VACUUM
+PREPARE
+clean
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Index Only Scan using follows_pkey on follows  (cost=0.42..7.03 rows=149 width=8) (actual rows=150.00 loops=1)
+   Index Cond: (follower_id = 501)
+   Heap Fetches: 0
+   Index Searches: 1
+   Buffers: shared hit=3, local hit=1 read=4
+ Planning:
+   Buffers: shared hit=47 read=1, local read=3
+ Planning Time: 0.093 ms
+ Execution Time: 0.024 ms
+(9 rows)
+
+BEGIN
+DELETE 1
+deleting_transaction
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Index Only Scan using follows_pkey on follows  (cost=0.42..7.03 rows=149 width=8) (actual rows=149.00 loops=1)
+   Index Cond: (follower_id = 501)
+   Heap Fetches: 104
+   Index Searches: 1
+   Buffers: local hit=6
+ Planning Time: 0.001 ms
+ Execution Time: 0.010 ms
+(7 rows)
+
+ROLLBACK
+rolled_back
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Index Only Scan using follows_pkey on follows  (cost=0.42..7.03 rows=149 width=8) (actual rows=150.00 loops=1)
+   Index Cond: (follower_id = 501)
+   Heap Fetches: 104
+   Index Searches: 1
+   Buffers: local hit=6
+ Planning Time: 0.000 ms
+ Execution Time: 0.028 ms
+(7 rows)
+
+VACUUM
+vacuumed
+                                                   QUERY PLAN
+----------------------------------------------------------------------------------------------------------------
+ Index Only Scan using follows_pkey on follows  (cost=0.42..7.03 rows=149 width=8) (actual rows=150.00 loops=1)
+   Index Cond: (follower_id = 501)
+   Heap Fetches: 0
+   Index Searches: 1
+   Buffers: local hit=5
+ Planning Time: 0.001 ms
+ Execution Time: 0.017 ms
+(7 rows)
